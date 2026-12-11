@@ -98,7 +98,7 @@ function route() {
   const edgeListId = lastListId;
   current && current.destroy();
   viewEl.innerHTML = '';
-  const ctx = { navigate, back, syncPill, isLoading, session, logout };
+  const ctx = { navigate, back, prevHash: () => navStack[navStack.length - 2] || '', syncPill, isLoading, session, logout };
   const m = hash.match(/^#\/list\/([A-Za-z0-9-]+)$/);
   if (m && store.getList(m[1]) && hidden.isHidden(m[1]) && !hidden.isUnlocked()) {
     // Skrytý zoznam (napr. z notifikácie): najprv odomknúť, inak prehľad.
@@ -111,9 +111,9 @@ function route() {
     lastListId = m[1];
     current = mountList(viewEl, ctx, m[1]);
     push.clearForList(m[1]);
-  } else if (hash === '#/settings') {
+  } else if (/^#\/settings(\/[a-z]+)?$/.test(hash)) {
     currentRoute = 'settings';
-    current = mountSettings(viewEl, ctx);
+    current = mountSettings(viewEl, ctx, hash.split('/')[2] || '');
   } else {
     if (m) toast('Tento zoznam sa nenašiel.', { type: 'error' });
     if (hash !== '#/') history.replaceState(null, '', '#/');

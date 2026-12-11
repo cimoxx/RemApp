@@ -1,6 +1,15 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.7.0',
+    date: '2026-12-11',
+    changes: [
+      'Nové nastavenia ako v telefóne: hore účet, pod ním skupiny Nákup, Zdieľanie a súkromie, Dáta a Aplikácia.',
+      'Pri každej položke vidíš aktuálnu hodnotu (napr. „Najprv skontrolovať · pauza stredná“). Ťuknutím otvoríš jej vlastnú stránku.',
+      'Odhlásenie je úplne dole, oddelené od ostatných nastavení.'
+    ]
+  },
+  {
     version: '1.6.0',
     date: '2026-12-11',
     changes: [

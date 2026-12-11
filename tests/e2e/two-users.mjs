@@ -126,10 +126,12 @@ async function addItems(page, names) {
   }
 }
 
-// Nastavenia majú rozbaľovacie sekcie: pre test otvoriť všetky.
-async function expandSettings(page) {
-  await page.waitForSelector('.settings .is-foldable');
-  await page.$$eval('.card.is-collapsed .card-title', els => els.forEach(e => e.click()));
+// Nastavenia: menu so skupinami, sekcia sa otvorí ťukom na riadok (podstránka #/settings/<kľúč>).
+async function openSettings(page, key) {
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await page.waitForSelector('#settings-menu .menu-row');
+  await page.click(`#settings-menu [data-go="${key}"]`);
+  await page.waitForSelector(`[data-section="${key}"]:not([hidden])`);
 }
 const rowNames = page => page.$$eval('.item-row:not(.is-checked) .item-name', els => els.map(e => e.textContent));
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
@@ -245,16 +247,21 @@ try {
     await a.page.waitForSelector('.item-row:has-text("Jablká")', { state: 'detached' });
     step('Hlas: kontrola rozpoznaných položiek, oprava názvu, pridanie a Späť');
 
-    await a.page.evaluate(() => { location.hash = '#/settings'; });
-    await expandSettings(a.page);
+    const listHash = await a.page.evaluate(() => location.hash);
+    await openSettings(a.page, 'wake');
+    assert.equal(await a.page.textContent('.topbar .title'), 'Obrazovka počas nákupu');
     await a.page.click('#wake-card label:has-text("V otvorenom zozname")');
     assert.equal(await a.page.isChecked('input[name=wake-mode][value=list]'), true);
     await a.page.locator('#wake-card').screenshot({ path: path.join(SHOTS, '08b-wake-settings.png') });
+    await a.page.click('[data-act=back]');
+    await a.page.waitForSelector('#settings-menu [data-go="wake"] .menu-sub:has-text("V otvorenom zozname")');
+    await shot(a.page, '06-settings');
+    await openSettings(a.page, 'voice');
     await a.page.click('#voice-card label:has-text("Pridať hneď")');
     assert.equal(await a.page.isChecked('input[name=voice-mode][value=direct]'), true);
     await sleep(300);
     await a.page.locator('#voice-card').screenshot({ path: path.join(SHOTS, '08-voice-settings.png') });
-    await a.page.click('[data-act=back]');
+    await a.page.evaluate(h => { location.hash = h; }, listHash);
     await a.page.waitForSelector('[data-act=mic]');
     await a.page.evaluate(() => { window.__VOICE_TEXT = 'pol kila syra a potom chlieb a saloma'; });
     await a.page.click('[data-act=mic]');
@@ -291,7 +298,7 @@ try {
     step('Hlas: diktovanie s pauzami → 5 samostatných položiek, ukončené frázou „to bude všetko“');
   }
 
-  await a.page.click('[data-act=back]');
+  await a.page.evaluate(() => { location.hash = '#/'; });
   await a.page.click('[data-act=new]');
   await a.page.fill('[name=name]', 'Darček');
   await a.page.click('.sheet .switch');
@@ -385,16 +392,14 @@ try {
   step('B: dostal položku pridanú offline');
 
   // ---------------------------------------------------------------- nastavenia
-  await a.page.goto(BASE + '#/settings');
-  await expandSettings(a.page);
+  await openSettings(a.page, 'history');
   await a.page.waitForSelector('.hist-row');
-  await shot(a.page, '06-settings');
+  await shot(a.page, '06b-settings-history');
   const histA = await a.page.$$eval('.hist-name', els => els.map(e => e.textContent));
   assert.ok(histA.includes('Prsteň zlatý'));
   await a.page.click('.hist-row:has-text("Banány") [data-del]');
   await synced(a.page);
-  await b.page.goto(BASE + '#/settings');
-  await expandSettings(b.page);
+  await openSettings(b.page, 'history');
   await synced(b.page);
   const histB = await b.page.$$eval('.hist-name', els => els.map(e => e.textContent));
   assert.ok(!histB.includes('Banány') && !histB.includes('Prsteň zlatý'));

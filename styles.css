@@ -799,23 +799,66 @@ html.locked .app { visibility: hidden; }
 .card-title { font-size: 17px; font-weight: 800; }
 .card-help { margin: -6px 0 0; font-size: 13px; color: var(--text-dim); line-height: 1.45; }
 
-/* Rozbaľovacie sekcie nastavení */
-.is-foldable .card-title { display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 32px; margin: -4px 0; }
-.card-head .card-title { flex: 1; }
-.is-foldable .card-title::after {
-  content: '';
-  margin-left: auto;
-  width: 9px;
-  height: 9px;
-  border-right: 2.5px solid var(--text-dim);
-  border-bottom: 2.5px solid var(--text-dim);
-  transform: rotate(45deg) translateY(-3px);
-  transition: transform 0.2s ease;
+/* Nastavenia ako v telefóne: menu so skupinami, každá položka otvorí podstránku */
+.settings [hidden] { display: none !important; }
+.account-card { padding: 14px 16px; }
+.settings-menu { display: grid; gap: 6px; }
+.menu-head {
+  margin: 12px 6px 2px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
 }
-.is-foldable.is-collapsed .card-title::after { transform: rotate(-45deg); }
-.card.is-collapsed > :not(.card-title):not(.card-head),
-.card.is-collapsed .card-head > :not(.card-title) { display: none; }
-@media (prefers-reduced-motion: reduce) { .is-foldable .card-title::after { transition: none; } }
+.menu-group {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+.settings > .menu-group { margin-top: 14px; }
+.menu-row {
+  width: 100%;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text-main);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.menu-row + .menu-row { border-top: 1px solid var(--border); }
+.menu-row:active { background: var(--bg-soft); }
+.menu-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.menu-icon .icon { width: 18px; height: 18px; }
+.menu-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.menu-title { font-size: 15.5px; font-weight: 700; }
+.menu-sub { font-size: 13px; font-weight: 600; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-chev { color: var(--text-soft); display: grid; }
+.menu-chev .icon { width: 18px; height: 18px; }
+.menu-danger { color: var(--danger); justify-content: center; }
+.menu-danger .menu-icon { background: var(--danger-soft); color: var(--danger); }
+.menu-danger .menu-text { flex: 0 1 auto; }
+
+/* Podstránka: nadpis je v hlavičke, v karte sa neopakuje */
+.settings.is-sub .card-title { display: none; }
+.settings.is-sub .card-head { justify-content: flex-end; }
+.settings.is-sub .card-help:first-of-type { margin-top: 0; }
 
 .help-list { margin: 0; display: grid; gap: 8px; }
 .help-list div { display: grid; grid-template-columns: 9.5em 1fr; gap: 10px; font-size: 13.5px; line-height: 1.4; }

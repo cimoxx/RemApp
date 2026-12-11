@@ -1,4 +1,5 @@
-// Nastavenia: účet, upozornenia, synchronizácia, poradie oddelení, história položiek, verzia a changelog.
+// Nastavenia ako v telefóne: hore účet, pod ním skupiny položiek so súhrnom aktuálnej hodnoty.
+// Každá položka otvorí vlastnú podstránku (#/settings/<sekcia>). Odhlásenie je úplne dole, oddelené.
 import * as store from '../store.js';
 import * as sync from '../sync.js';
 import * as push from '../push.js';
@@ -19,18 +20,37 @@ const STATUS_TEXT = {
   idle: 'Synchronizácia sa ešte nespustila.'
 };
 
-export function mountSettings(root, ctx) {
+// kľúč podstránky → [nadpis, ikona]; skupiny určujú poradie v menu
+const SECTIONS = {
+  help: ['Ako ovládať', 'help'],
+  voice: ['Hlasové zadávanie', 'mic'],
+  wake: ['Obrazovka počas nákupu', 'sun'],
+  categories: ['Poradie oddelení', 'sort'],
+  notify: ['Upozornenia', 'bell'],
+  hidden: ['Skryté zoznamy', 'lock'],
+  sync: ['Synchronizácia', 'refresh'],
+  history: ['História položiek', 'clock'],
+  about: ['O aplikácii', 'info']
+};
+const GROUPS = [
+  ['Nákup', ['help', 'voice', 'wake', 'categories']],
+  ['Zdieľanie a súkromie', ['notify', 'hidden']],
+  ['Dáta', ['sync', 'history']],
+  ['Aplikácia', ['about']]
+];
+
+export function mountSettings(root, ctx, sub = '') {
+  if (!SECTIONS[sub]) sub = '';
   let historyQuery = '';
 
   root.innerHTML = `
     <header class="topbar">
       <button type="button" class="icon-btn" data-act="back" aria-label="Späť">${icon('back')}</button>
-      <div class="topbar-title"><h1 class="title">Nastavenia</h1></div>
+      <div class="topbar-title"><h1 class="title">${escapeHtml(sub ? SECTIONS[sub][0] : 'Nastavenia')}</h1></div>
       <div class="topbar-actions"><span data-slot="sync"></span></div>
     </header>
-    <main class="scroll settings">
-      <section class="card">
-        <h2 class="card-title">Účet</h2>
+    <main class="scroll settings${sub ? ' is-sub' : ''}">
+      <section class="card account-card" data-menu>
         <div class="account">
           <div class="avatar" aria-hidden="true">${escapeHtml((ctx.session.name || ctx.session.email)[0].toUpperCase())}</div>
           <div class="account-text">
@@ -38,10 +58,18 @@ export function mountSettings(root, ctx) {
             <div class="account-email">${escapeHtml(ctx.session.email)}</div>
           </div>
         </div>
-        <button type="button" class="btn btn-ghost btn-block" data-act="logout">${icon('logout')}<span>Odhlásiť sa</span></button>
       </section>
 
-      <section class="card" id="help-card">
+      <nav class="settings-menu" id="settings-menu" aria-label="Nastavenia" data-menu></nav>
+
+      <div class="menu-group" data-menu>
+        <button type="button" class="menu-row menu-danger" data-act="logout">
+          <span class="menu-icon">${icon('logout')}</span>
+          <span class="menu-text"><span class="menu-title">Odhlásiť sa</span></span>
+        </button>
+      </div>
+
+      <section class="card" id="help-card" data-section="help">
         <h2 class="card-title">Ako ovládať</h2>
         <dl class="help-list">
           <div><dt>Ťuk na položku</dt><dd>úprava (názov, množstvo, poznámka, oddelenie)</dd></div>
@@ -55,7 +83,7 @@ export function mountSettings(root, ctx) {
         <button type="button" class="btn btn-ghost btn-block" data-act="tip-reset">Znova ukázať tip v zozname</button>
       </section>
 
-      <section class="card" id="notify-card">
+      <section class="card" id="notify-card" data-section="notify">
         <h2 class="card-title">Upozornenia</h2>
         <div id="notify-device" class="notify-block"></div>
         <div id="notify-body" class="notify-block">
@@ -81,7 +109,7 @@ export function mountSettings(root, ctx) {
         </div>
       </section>
 
-      <section class="card" id="voice-card">
+      <section class="card" id="voice-card" data-section="voice">
         <h2 class="card-title">Hlasové zadávanie</h2>
         ${voiceSupported() ? `
           <p class="card-help">Ťukni na mikrofón a diktuj položky s krátkou pauzou medzi nimi: „chlieb … šunka … syr … paradajky“. Funguje aj „mlieko, dva rožky a chlieb“. Diktovanie ukončíš slovom „ukončiť“, „koniec“, „hotovo“ či vetou „to bude všetko“ alebo „viac už nemám“ – alebo krížikom v lište „Počúvam…“. Potrebuje internet. Nastavenia platia pre toto zariadenie.</p>
@@ -109,7 +137,7 @@ export function mountSettings(root, ctx) {
           <p class="card-help">Tento prehliadač hlasové zadávanie nepodporuje. Funguje v Chrome na Androide aj na počítači.</p>`}
       </section>
 
-      <section class="card" id="wake-card">
+      <section class="card" id="wake-card" data-section="wake">
         <h2 class="card-title">Nechať obrazovku zapnutú</h2>
         ${wakeSupported() ? `
           <p class="card-help">Telefón sa počas nákupu nebude zamykať. Po 30 minútach bez dotyku obrazovka zhasne ako zvyčajne, aby sa batéria nevybila. Nastavenie platí pre toto zariadenie.</p>
@@ -124,9 +152,9 @@ export function mountSettings(root, ctx) {
           <p class="card-help">Tento prehliadač nevie nechať obrazovku zapnutú. Funguje v Chrome na Androide.</p>`}
       </section>
 
-      <section class="card" id="hidden-card"></section>
+      <section class="card" id="hidden-card" data-section="hidden"></section>
 
-      <section class="card">
+      <section class="card" data-section="sync">
         <h2 class="card-title">Synchronizácia</h2>
         <div id="sync-info" class="sync-info"></div>
         <div class="btn-row">
@@ -135,7 +163,7 @@ export function mountSettings(root, ctx) {
         </div>
       </section>
 
-      <section class="card">
+      <section class="card" data-section="categories">
         <div class="card-head">
           <h2 class="card-title">Poradie oddelení</h2>
           <button type="button" class="link-btn" data-act="cat-reset">Predvolené</button>
@@ -144,7 +172,7 @@ export function mountSettings(root, ctx) {
         <ol class="order-list" id="cat-order"></ol>
       </section>
 
-      <section class="card">
+      <section class="card" data-section="history">
         <h2 class="card-title">História položiek</h2>
         <p class="card-help">Z histórie sa berú návrhy a rýchle čipy. Položky zo súkromných zoznamov vidíš iba ty.</p>
         <label class="search">
@@ -154,7 +182,7 @@ export function mountSettings(root, ctx) {
         <ul class="hist-list" id="hist-list"></ul>
       </section>
 
-      <section class="card">
+      <section class="card" data-section="about">
         <h2 class="card-title">O aplikácii</h2>
         <p class="about">RemApp <b>v${escapeHtml(self.APP_VERSION)}</b> · nákupné zoznamy z rodiny Flow</p>
         <div class="changelog">
@@ -170,49 +198,62 @@ export function mountSettings(root, ctx) {
   root.querySelector('[data-slot=sync]').replaceWith(ctx.syncPill);
   const $ = s => root.querySelector(s);
 
-  /* Rozbaľovacie sekcie: Účet ostáva otvorený, ostatné sa otvárajú ťukom na nadpis.
-     Otvorené sekcie si appka pamätá do zatvorenia. */
-  const FOLD_KEY = 'remapp_settings_open';
-  let openFolds;
-  try { openFolds = new Set(JSON.parse(sessionStorage.getItem(FOLD_KEY) || '[]')); } catch (_) { openFolds = new Set(); }
-  function decorateFold(card) {
-    const title = card.querySelector('.card-title');
-    if (!title) return;
-    const open = openFolds.has(card.dataset.fold);
-    card.classList.add('is-foldable');
-    card.classList.toggle('is-collapsed', !open);
-    title.setAttribute('role', 'button');
-    title.tabIndex = 0;
-    title.setAttribute('aria-expanded', String(open));
-  }
-  function toggleFold(card) {
-    const k = card.dataset.fold;
-    if (openFolds.has(k)) openFolds.delete(k);
-    else openFolds.add(k);
-    try { sessionStorage.setItem(FOLD_KEY, JSON.stringify([...openFolds])); } catch (_) { /* nevadí */ }
-    decorateFold(card);
-  }
-  [...root.querySelectorAll('main > section.card')].slice(1).forEach((card, i) => {
-    card.dataset.fold = card.id || (card.querySelector('.card-title') || {}).textContent || String(i);
-    decorateFold(card);
-  });
-  root.addEventListener('click', e => {
-    const t = e.target.closest('.is-foldable .card-title');
-    if (t) toggleFold(t.closest('.card'));
-  });
-  root.addEventListener('keydown', e => {
-    const t = e.target.closest('.is-foldable .card-title');
-    if (t && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault();
-      toggleFold(t.closest('.card'));
+  /* Menu alebo podstránka: vykreslené sú všetky sekcie (kvôli ich ovládaniu),
+     zobrazí sa iba menu, alebo iba jedna sekcia. */
+  root.querySelectorAll('[data-section]').forEach(c => { c.hidden = c.dataset.section !== sub; });
+  root.querySelectorAll('[data-menu]').forEach(c => { c.hidden = !!sub; });
+
+  const plural = (n, f) => `${n} ${n === 1 ? f[0] : n >= 2 && n <= 4 ? f[1] : f[2]}`;
+  function summary(key) {
+    switch (key) {
+      case 'help': return 'Gestá a skratky';
+      case 'voice': return voiceSupported() ? `${MODES[getVoiceMode()]} · pauza ${PAUSES[getVoicePause()][0].toLowerCase()}` : 'V tomto prehliadači nefunguje';
+      case 'wake': return wakeSupported() ? WAKE_MODES[getWakeMode()][0] : 'V tomto prehliadači nefunguje';
+      case 'categories': return store.categoryOrder().slice(0, 5).map(k => categoryOf(k).emoji).join(' ') + ' …';
+      case 'notify': {
+        const st = push.support();
+        if (st === 'unconfigured') return 'Nie sú nastavené';
+        return push.isEnabledHere(ctx.session.email) ? 'Zapnuté na tomto zariadení' : 'Vypnuté na tomto zariadení';
+      }
+      case 'hidden': return hidden.hasPin() ? 'Chránené PIN-om' : 'Nepoužívaš';
+      case 'sync': return STATUS_TEXT[sync.getStatus().state] || '';
+      case 'history': return plural(store.mergedHistory().size, ['položka', 'položky', 'položiek']);
+      case 'about': return `Verzia ${self.APP_VERSION} · novinky`;
+      default: return '';
     }
+  }
+  function renderMenu() {
+    if (sub) return;
+    $('#settings-menu').innerHTML = GROUPS.map(([title, keys]) => `
+      <h2 class="menu-head">${escapeHtml(title)}</h2>
+      <div class="menu-group">
+        ${keys.map(k => `
+          <button type="button" class="menu-row" data-go="${k}">
+            <span class="menu-icon">${icon(SECTIONS[k][1])}</span>
+            <span class="menu-text">
+              <span class="menu-title">${escapeHtml(SECTIONS[k][0])}</span>
+              <span class="menu-sub">${escapeHtml(summary(k))}</span>
+            </span>
+            <span class="menu-chev" aria-hidden="true">${icon('next')}</span>
+          </button>`).join('')}
+      </div>`).join('');
+  }
+  $('#settings-menu').addEventListener('click', e => {
+    const row = e.target.closest('[data-go]');
+    if (row) ctx.navigate(`#/settings/${row.dataset.go}`);
   });
+
   $('[data-act=tip-reset]').addEventListener('click', () => {
     try { localStorage.removeItem('remapp_tip_gestures'); } catch (_) { /* nevadí */ }
     toast('Tip sa ukáže pri ďalšom otvorení zoznamu.', { type: 'success' });
   });
 
-  $('[data-act=back]').addEventListener('click', () => ctx.back());
+  // Z podstránky vždy späť do menu nastavení (aj keď bola otvorená priamo odkazom).
+  $('[data-act=back]').addEventListener('click', () => {
+    if (!sub) return ctx.back();
+    if (ctx.prevHash && ctx.prevHash() === '#/settings') ctx.back();
+    else ctx.navigate('#/settings', { replace: true });
+  });
   $('[data-act=logout]').addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: 'Odhlásiť sa?',
@@ -464,7 +505,7 @@ export function mountSettings(root, ctx) {
           <button type="button" class="btn btn-ghost" data-act="pin-change">${icon('lock')}<span>Zmeniť PIN</span></button>
           ${bioOk ? `<button type="button" class="btn btn-ghost" data-act="bio-toggle">${icon('finger')}<span>${hidden.bioEnabled() ? 'Vypnúť odtlačok' : 'Zapnúť odtlačok'}</span></button>` : ''}
         </div>` : ''}`;
-    decorateFold($('#hidden-card'));
+    renderMenu();
   }
   $('#hidden-card').addEventListener('click', async e => {
     const act = e.target.closest('[data-act]')?.dataset.act;
@@ -489,8 +530,12 @@ export function mountSettings(root, ctx) {
     }
   });
 
-  const offStatus = sync.onStatus(renderSync);
+  const offStatus = sync.onStatus(s => {
+    renderSync(s);
+    renderMenu();
+  });
   const update = () => {
+    renderMenu();
     renderHidden();
     renderNotify();
     renderOrder();
