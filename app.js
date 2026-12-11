@@ -232,6 +232,7 @@ function registerServiceWorker() {
 /* ------------------------------------------------------------ BOOT */
 
 async function boot() {
+  window.__remappBooted = true; // poistka v js/boot-guard.js: moduly sa načítali
   registerServiceWorker();
   document.getElementById('app-version').textContent = `v${self.APP_VERSION}`;
   try {

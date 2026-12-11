@@ -1,6 +1,14 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.1.2',
+    date: '2026-12-11',
+    changes: [
+      'Poistka štartu: ak sa appka nespustí (napr. kvôli starej verzii v pamäti telefónu), sama vyčistí cache a načíta sa znova.',
+      'Nastavenie (config.js) sa vždy načíta najprv zo siete, takže opravy sa prejavia hneď.'
+    ]
+  },
+  {
     version: '1.1.1',
     date: '2026-12-11',
     changes: [

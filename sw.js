@@ -15,6 +15,7 @@ const SHELL = [
   './manifest.json',
   './js/version.js',
   './js/config.js',
+  './js/boot-guard.js',
   './js/changelog.js',
   './js/notify-text.js',
   './js/push.js',
@@ -93,6 +94,17 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate' && url.origin === self.location.origin) {
     event.respondWith(caches.match('./index.html').then(r => r || fetch(request)));
+  } else if (url.origin === self.location.origin && /\/js\/config\.js$/.test(url.pathname)) {
+    // Nastavenie vždy najprv zo siete: oprava v config.js sa prejaví hneď, nie až s novou cache.
+    event.respondWith(fetch(request, { cache: 'no-store' })
+      .then(res => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(SHELL_CACHE).then(c => c.put(request, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => cacheFirst(request)));
   } else if (url.origin === self.location.origin) {
     event.respondWith(cacheFirst(request));
   } else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
