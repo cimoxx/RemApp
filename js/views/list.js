@@ -1,5 +1,6 @@
 // Obrazovka zoznamu: položky podľa oddelení, sekcia „V košíku“, pridávanie dole pri palci.
-// Ťuk = odškrtnúť, potiahnutie doľava = zmazať (toast Späť), podržanie / ceruzka = úprava.
+// Ťuk na položku = úprava, ťuk na krúžok = odškrtnúť, potiahnutie doprava = kúpené (jemná animácia),
+// potiahnutie doľava = zmazať (toast Späť). Ikona oddelenia je vpravo od názvu.
 import * as store from '../store.js';
 import { categoryOf } from '../categories.js';
 import { suggest, topItems } from '../history.js';
@@ -49,6 +50,7 @@ export function mountList(root, ctx, listId) {
   let flashId = null;
   let gesture = null;
   let renderPending = false;
+  let settleId = null; // položka, ktorá sa po potiahnutí jemne „usadí“ na novom mieste
 
   $('[data-act=back]').addEventListener('click', () => ctx.back());
   $('[data-act=settings]').addEventListener('click', () => openListSettings(listId, { onDeleted: () => ctx.navigate('#/', { replace: true }) }));
@@ -117,6 +119,7 @@ export function mountList(root, ctx, listId) {
       }
     }
     itemsEl.innerHTML = html;
+    settleId = null;
 
     if (flashId) {
       const row = itemsEl.querySelector(`[data-id="${CSS.escape(flashId)}"]`);
@@ -132,17 +135,25 @@ export function mountList(root, ctx, listId) {
 
   function itemRow(it) {
     const meta = [it.note].filter(Boolean).map(escapeHtml).join(' · ');
+    const c = categoryOf(it.category);
+    const settle = settleId === it.id ? ' settle' : '';
     return `
-      <div class="item-row${it.checked ? ' is-checked' : ''}" data-id="${escapeHtml(it.id)}">
-        <div class="item-swipe-bg" aria-hidden="true">${icon('trash')}<span>Zmazať</span></div>
-        <div class="item-content" role="checkbox" tabindex="0" aria-checked="${it.checked}">
-          <span class="check" aria-hidden="true">${icon('check')}</span>
+      <div class="item-row${it.checked ? ' is-checked' : ''}${settle}" data-id="${escapeHtml(it.id)}">
+        <div class="item-swipe-bg item-swipe-done" aria-hidden="true">${icon(it.checked ? 'back' : 'check')}<span>${it.checked ? 'Vrátiť' : 'Kúpené'}</span></div>
+        <div class="item-swipe-bg item-swipe-del" aria-hidden="true">${icon('trash')}<span>Zmazať</span></div>
+        <div class="item-content" role="button" tabindex="0"
+          aria-label="${escapeHtml(it.name)}${it.qty ? ', ' + escapeHtml(it.qty) : ''}${it.checked ? ', kúpené' : ''}. Upraviť"
+          aria-description="Medzerník označí ako kúpené, Delete zmaže.">
+          <button type="button" class="check" data-act="toggle" role="checkbox" aria-checked="${it.checked}"
+            aria-label="${it.checked ? 'Vrátiť do zoznamu' : 'Označiť ako kúpené'}: ${escapeHtml(it.name)}">${icon('check')}</button>
           <span class="item-main">
-            <span class="item-name">${escapeHtml(it.name)}</span>
+            <span class="item-title">
+              <span class="item-name">${escapeHtml(it.name)}</span>
+              <span class="item-cat" title="${escapeHtml(c.label)}" aria-hidden="true">${c.emoji}</span>
+            </span>
             ${meta ? `<span class="item-note">${meta}</span>` : ''}
           </span>
           ${it.qty ? `<span class="item-qty">${escapeHtml(it.qty)}</span>` : ''}
-          <button type="button" class="item-edit" data-act="edit" aria-label="Upraviť ${escapeHtml(it.name)}">${icon('pencil')}</button>
         </div>
       </div>`;
   }
@@ -273,8 +284,9 @@ export function mountList(root, ctx, listId) {
 
   itemsEl.addEventListener('click', async e => {
     const act = e.target.closest('[data-act]');
-    if (act?.dataset.act === 'edit') {
-      openItemEditor(act.closest('[data-id]').dataset.id);
+    // Krúžok z klávesnice (Enter/medzerník na tlačidle). Dotyk a myš rieši pointer gesto.
+    if (act?.dataset.act === 'toggle' && e.detail === 0) {
+      toggle(act.closest('[data-id]').dataset.id);
     } else if (act?.dataset.act === 'clear') {
       const undo = await store.clearChecked(listId);
       undoToast('Odškrtnuté položky sú vymazané.', undo);
@@ -285,9 +297,12 @@ export function mountList(root, ctx, listId) {
     const content = e.target.closest('.item-content');
     if (!content || e.target !== content) return;
     const id = content.closest('[data-id]').dataset.id;
-    if (e.key === ' ' || e.key === 'Enter') {
+    if (e.key === ' ') {
       e.preventDefault();
       toggle(id);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      openItemEditor(id);
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       remove(id);
@@ -295,7 +310,7 @@ export function mountList(root, ctx, listId) {
   });
 
   itemsEl.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || e.target.closest('.item-edit')) return;
+    if (e.button !== 0) return;
     const content = e.target.closest('.item-content');
     if (!content) return;
     const row = content.closest('.item-row');
@@ -306,6 +321,8 @@ export function mountList(root, ctx, listId) {
       x0: e.clientX,
       y0: e.clientY,
       dx: 0,
+      dir: 0,
+      onCheck: !!e.target.closest('[data-act=toggle]'),
       mode: 'pending',
       timer: setTimeout(() => {
         if (gesture && gesture.mode === 'pending') {
@@ -324,9 +341,11 @@ export function mountList(root, ctx, listId) {
     const dy = e.clientY - g.y0;
     if (g.mode === 'pending' || g.mode === 'long') {
       if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) return endGesture(true);
-      if (dx < -SWIPE_START_PX && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (Math.abs(dx) > SWIPE_START_PX && Math.abs(dx) > Math.abs(dy) * 1.2) {
         clearTimeout(g.timer);
         g.mode = 'swipe';
+        g.dir = dx > 0 ? 1 : -1;
+        g.row.classList.add(g.dir > 0 ? 'swipe-right' : 'swipe-left');
         g.row.classList.remove('is-pressed');
         g.row.classList.add('is-swiping');
         try { g.content.setPointerCapture(e.pointerId); } catch (_) { /* nevadí */ }
@@ -335,9 +354,11 @@ export function mountList(root, ctx, listId) {
       }
     }
     if (g.mode === 'swipe') {
-      g.dx = Math.min(0, dx);
+      g.dx = g.dir > 0 ? Math.max(0, dx) : Math.min(0, dx);
       g.content.style.transform = `translateX(${g.dx}px)`;
-      g.row.classList.toggle('will-delete', g.dx < -threshold(g.row));
+      const over = Math.abs(g.dx) > threshold(g.row);
+      if (over !== g.row.classList.contains(g.dir > 0 ? 'will-check' : 'will-delete')) haptic(6);
+      g.row.classList.toggle(g.dir > 0 ? 'will-check' : 'will-delete', over);
     }
   });
 
@@ -350,21 +371,41 @@ export function mountList(root, ctx, listId) {
     gesture = null;
     g.row.classList.remove('is-pressed');
     if (!cancelled) {
-      if (g.mode === 'pending') toggle(g.id);
-      else if (g.mode === 'long') openItemEditor(g.id);
-      else if (g.mode === 'swipe') {
-        if (g.dx < -threshold(g.row)) {
+      if (g.mode === 'pending') {
+        if (g.onCheck) toggle(g.id);
+        else openItemEditor(g.id);
+      } else if (g.mode === 'long') {
+        openItemEditor(g.id);
+      } else if (g.mode === 'swipe' && Math.abs(g.dx) > threshold(g.row)) {
+        if (g.dir < 0) {
           g.content.style.transition = 'transform .18s ease-out';
           g.content.style.transform = 'translateX(-110%)';
           haptic(18);
           setTimeout(() => remove(g.id), 160);
           return;
         }
+        // Kúpené: položka jemne odíde doprava, riadok sa zbalí a na novom mieste sa usadí.
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        g.content.style.transition = reduced ? 'none' : 'transform .26s cubic-bezier(.2,.7,.3,1), opacity .26s ease';
+        g.content.style.transform = 'translateX(105%)';
+        g.content.style.opacity = '0.4';
+        g.row.classList.add('is-leaving');
+        g.row.style.height = g.row.offsetHeight + 'px';
+        setTimeout(() => {
+          g.row.style.height = '0px';
+          g.row.style.marginBottom = '0px';
+        }, reduced ? 0 : 200);
+        setTimeout(() => {
+          settleId = g.id;
+          toggle(g.id);
+          if (renderPending) render();
+        }, reduced ? 0 : 380);
+        return;
       }
     }
     g.content.style.transition = 'transform .2s ease';
     g.content.style.transform = '';
-    g.row.classList.remove('is-swiping', 'will-delete');
+    g.row.classList.remove('is-swiping', 'will-delete', 'will-check', 'swipe-left', 'swipe-right');
     setTimeout(() => {
       g.content.style.transition = '';
       if (renderPending) render();

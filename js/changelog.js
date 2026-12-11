@@ -1,6 +1,15 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.2.0',
+    date: '2026-12-11',
+    changes: [
+      'Nové ovládanie položiek: ťuk na položku otvorí úpravu, potiahnutie doprava ju označí ako kúpenú (s jemnou animáciou), potiahnutie doľava ju zmaže.',
+      'Ťuk na krúžok vľavo položku tiež odškrtne alebo vráti do zoznamu.',
+      'Ikona oddelenia je pri každej položke vpravo od názvu. Ceruzka na úpravu zmizla, už ju netreba.'
+    ]
+  },
+  {
     version: '1.1.2',
     date: '2026-12-11',
     changes: [

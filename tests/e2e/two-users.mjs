@@ -132,9 +132,20 @@ try {
   assert.equal(await a.page.textContent('.item-row:has-text("Rožky") .item-qty'), '2 ks');
   step('A: položky sú zoskupené podľa oddelení, množstvo z „2 rožky“');
 
-  await a.page.tap('.item-row:has-text("Mlieko") .item-name');
+  // Potiahnutie doprava = kúpené (s animáciou), ikona oddelenia je vpravo od názvu.
+  assert.equal(await a.page.textContent('.item-row:has-text("Mlieko") .item-title .item-cat'), '🥛');
+  const mbox = await a.page.locator('.item-row:has-text("Mlieko") .item-content').boundingBox();
+  await a.page.mouse.move(mbox.x + 40, mbox.y + mbox.height / 2);
+  await a.page.mouse.down();
+  for (let i = 1; i <= 10; i++) await a.page.mouse.move(mbox.x + 40 + i * 25, mbox.y + mbox.height / 2);
+  await a.page.mouse.up();
   await a.page.waitForSelector('.item-row.is-checked:has-text("Mlieko")');
-  step('A: ťuk odškrtol Mlieko → „V košíku“');
+  step('A: potiahnutie doprava označilo Mlieko ako kúpené → „V košíku“');
+  await a.page.tap('.item-row:has-text("Mlieko") .check');
+  await a.page.waitForSelector('.item-row:not(.is-checked):has-text("Mlieko")');
+  await a.page.tap('.item-row:has-text("Mlieko") .check');
+  await a.page.waitForSelector('.item-row.is-checked:has-text("Mlieko")');
+  step('A: ťuk na krúžok vráti / odškrtne položku');
 
   const box = await a.page.locator('.item-row:has-text("Banány") .item-content').boundingBox();
   await a.page.mouse.move(box.x + box.width - 60, box.y + box.height / 2);
@@ -147,13 +158,13 @@ try {
   await a.page.waitForSelector('.item-row:has-text("Banány")');
   step('A: swipe vľavo zmazal Banány, „Späť“ ich vrátil');
 
-  await a.page.click('.item-row:has-text("Rožky") [data-act=edit]');
+  await a.page.tap('.item-row:has-text("Rožky") .item-name');
   await a.page.fill('[name=note]', 'celozrnné');
   await sleep(350);
   await shot(a.page, '04-item-editor');
   await a.page.click('.sheet button[type=submit]');
   await a.page.waitForSelector('.item-row:has-text("Rožky") .item-note');
-  step('A: úprava položky (poznámka)');
+  step('A: ťuk na položku otvoril úpravu (poznámka)');
 
   const longBox = await a.page.locator('.item-row:has-text("Šampón") .item-content').boundingBox();
   await a.page.mouse.move(longBox.x + 80, longBox.y + 20);
