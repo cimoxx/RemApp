@@ -1,6 +1,11 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.5.1',
+    date: '2026-12-11',
+    changes: ['Ikona zmenená na neónové zelené „R“.']
+  },
+  {
     version: '1.5.0',
     date: '2026-12-11',
     changes: [

@@ -128,7 +128,7 @@ html.locked .app { visibility: hidden; }
   border: 1px solid rgba(16, 185, 129, 0.18);
 }
 .brand-icon .icon { width: 22px; height: 22px; }
-.brand-logo { width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0; box-shadow: 0 0 14px rgba(34, 229, 255, 0.25); }
+.brand-logo { width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0; box-shadow: 0 0 14px rgba(57, 255, 156, 0.25); }
 .brand { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .brand-name { font-size: 22px; font-weight: 800; line-height: 1; }
 .brand-sub { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; }
