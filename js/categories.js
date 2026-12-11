@@ -57,7 +57,7 @@ const KEYWORDS = {
   trvanlive: ['cestovin', 'spaget', 'penne', 'fusilli', 'lasagn', 'rezance', 'ryza', 'ryze', 'kuskus', 'bulgur', 'quinoa',
     'muka', 'muky', 'krupic', 'cukor', 'cukr', 'sol ', 'sol', 'olej', 'ocot', 'octu', 'konzerv', 'fazul', 'sosovic', 'cicer',
     'hrach', 'kukuric', 'tuniak', 'sardin', 'kecup', 'horcic', 'majonez', 'tatarsk', 'dresing', 'korenie', 'mleta paprik',
-    'cierne koren', 'oregano', 'skoric', 'vanilk', 'caj', 'kava', 'kakao', 'cokolad', 'susienk', 'keks', 'oplatk', 'tycink',
+    'cierne koren', 'kurkum', 'rasc', 'majoran', 'tymian', 'rozmarin', 'bobkov', 'klinc', 'oregano', 'skoric', 'vanilk', 'caj', 'kava', 'kakao', 'cokolad', 'susienk', 'keks', 'oplatk', 'tycink',
     'cips', 'chips', 'lupienk', 'slane', 'orech', 'mandl', 'arasid', 'kesu', 'hrozienk', 'musli', 'ovsen', 'vlock', 'cornflak',
     'med', 'dzem', 'lekvar', 'nutell', 'natierk', 'polievk', 'bujon', 'omack', 'drozdi', 'prasok do peciva', 'kypriaci',
     'zelatin', 'sirup', 'kompot', 'olivy', 'nakladan', 'kyslu kapust', 'pyre', 'strukovin', 'protein'],

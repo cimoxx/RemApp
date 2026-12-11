@@ -18,7 +18,7 @@ export function openVoiceReview({ transcript, entries, openKeys, merged, onConfi
         <span class="voice-emoji" aria-hidden="true">${cat.emoji}</span>
         <input class="input voice-name" value="${escapeHtml(e.name)}" maxlength="80" aria-label="Názov">
         <input class="input voice-qty" value="${escapeHtml(e.qty)}" maxlength="24" placeholder="množ." aria-label="Množstvo">
-        ${inList ? '<span class="voice-tag">už je v zozname</span>' : ''}
+        ${inList ? '<span class="voice-tag">už je v zozname</span>' : e.heard ? `<span class="voice-tag voice-fixed">opravené z „${escapeHtml(e.heard)}“</span>` : ''}
       </li>`;
   }).join('');
 

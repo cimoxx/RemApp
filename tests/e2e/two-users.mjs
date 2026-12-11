@@ -249,7 +249,7 @@ try {
     await a.page.locator('#voice-card').screenshot({ path: path.join(SHOTS, '08-voice-settings.png') });
     await a.page.click('[data-act=back]');
     await a.page.waitForSelector('[data-act=mic]');
-    await a.page.evaluate(() => { window.__VOICE_TEXT = 'pol kila syra a potom chlieb'; });
+    await a.page.evaluate(() => { window.__VOICE_TEXT = 'pol kila syra a potom chlieb a saloma'; });
     await a.page.click('[data-act=mic]');
     await a.page.waitForSelector('#voice-bar:not([hidden])');
     await sleep(1500);
@@ -257,12 +257,13 @@ try {
     await a.page.click('[data-act=voice-stop]');
     await a.page.waitForSelector('.item-row:has-text("Syra") .item-qty:has-text("0,5 kg")');
     await a.page.waitForSelector('.item-row:has-text("Chlieb")');
+    await a.page.waitForSelector('.item-row:has-text("Saláma")'); // „saloma“ sa automaticky opravilo
     assert.equal(await a.page.$('.sheet'), null, 'v režime „Pridať hneď“ sa nič nepotvrdzuje');
     await shot(a.page, '09-voice-direct');
     await a.page.click('.toast-action');
     await a.page.waitForSelector('.item-row:has-text("Chlieb")', { state: 'detached' });
     assert.equal(await count(), n0);
-    step('Hlas: režim „Pridať hneď“ z Nastavení, Späť vráti všetko');
+    step('Hlas: režim „Pridať hneď“, „saloma“ → Saláma, Späť vráti všetko');
 
     // Diktovanie bez „a“ a čiarok: krátka pauza medzi položkami ich rozdelí.
     await a.page.evaluate(() => {

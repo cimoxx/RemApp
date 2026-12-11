@@ -9,6 +9,7 @@ import { escapeHtml, normalize, parseQuickInput, haptic, plural } from '../util.
 import { openListSettings } from './list-form.js';
 import { openItemEditor } from './item-editor.js';
 import { openVoiceReview } from './voice-review.js';
+import { autocorrect } from '../autocorrect.js';
 import { voiceSupported, listen, parseSpoken, resolveName, getVoiceMode } from '../voice.js';
 
 const LONG_PRESS_MS = 480;
@@ -271,7 +272,10 @@ export function mountList(root, ctx, listId) {
     }
     if (!text) return toast('Nič som nepočul. Skús to znova.');
     const merged = store.mergedHistory();
-    const entries = parseSpoken(text).map(e => ({ ...e, name: resolveName(e.name, merged) }));
+    const entries = parseSpoken(text).map(e => {
+      const name = autocorrect(resolveName(e.name, merged), merged);
+      return { ...e, name, heard: normalize(name) === normalize(e.name) ? '' : e.name };
+    });
     if (!entries.length) return toast(`Nerozpoznal som žiadnu položku: „${text}“`);
     if (getVoiceMode() === 'direct') addMany(entries, text);
     else openVoiceReview({ transcript: text, entries, openKeys: openKeys(), merged, onConfirm: items => addMany(items), onRetry: startVoice });

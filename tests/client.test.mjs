@@ -142,3 +142,19 @@ test('hlas: slovo „ukončiť“ ukončí diktovanie a nezapíše sa', () => {
   assert.equal(cutAtStopWord('chlieb hotovo'), 'chlieb');
   assert.equal(cutAtStopWord('stopky chlieb'), null);
 });
+
+import { autocorrect } from '../js/autocorrect.js';
+
+test('hlas: automatická oprava zle vyslovených názvov', () => {
+  assert.equal(autocorrect('korkuma'), 'kurkuma');
+  assert.equal(autocorrect('saloma'), 'saláma');
+  assert.equal(autocorrect('Saloma'), 'Saláma');
+  assert.equal(autocorrect('šunka'), 'šunka', 'známe slovo sa nemení');
+  assert.equal(autocorrect('syra'), 'syra');
+  assert.equal(autocorrect('ryža'), 'ryža');
+  assert.equal(autocorrect('Xylofón'), 'Xylofón', 'neznáme bez podobného slova ostane');
+  assert.equal(autocorrect('pol'), 'pol', 'krátke slová sa neopravujú');
+  const merged = new Map([['domaci kecup babicky', { key: 'domaci kecup babicky', displayName: 'Domáci kečup babičky', count: 3 }]]);
+  assert.equal(autocorrect('domáci kečup babišky', merged), 'Domáci kečup babičky', 'podľa histórie');
+  assert.equal(autocorrect('korkuma mletá'), 'kurkuma mletá');
+});

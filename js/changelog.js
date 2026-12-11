@@ -1,6 +1,14 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.4.1',
+    date: '2026-12-11',
+    changes: [
+      'Hlasové zadávanie automaticky opraví zle vyslovené alebo zle rozpoznané názvy („korkuma“ → kurkuma, „saloma“ → saláma) podľa slovníka bežných potravín a tvojej histórie nákupov.',
+      'Pri kontrole pred pridaním vidíš pri opravenej položke „opravené z …“ a môžeš ju prepísať.'
+    ]
+  },
+  {
     version: '1.4.0',
     date: '2026-12-11',
     changes: [

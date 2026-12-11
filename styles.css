@@ -538,6 +538,7 @@ html.locked .app { visibility: hidden; }
 .voice-emoji { font-size: 18px; }
 .voice-row .input { min-height: 44px; }
 .voice-tag { grid-column: 3 / -1; margin-top: -4px; font-size: 12px; font-weight: 700; color: var(--gold); }
+.voice-fixed { color: var(--text-soft); font-weight: 600; }
 .voice-help { margin: 0 0 12px; }
 .voice-mode { display: grid; gap: 8px; }
 .voice-mode .cat-opt > span { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 10px 14px; }
