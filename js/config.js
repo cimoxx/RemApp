@@ -1,6 +1,6 @@
 // Nastavenie nasadenia – doplň podľa README (krok 3 a 4).
 export const API_URL = https://script.google.com/macros/s/AKfycbxCm-4xcz81o2Fcx1skmu_hLTYtL1lQGvYUo3qhufB-w02seUIIhGspLzZC-Dz_lZw38A/exec;
-export const GOOGLE_CLIENT_ID = 'PASTE_CLIENT_ID.apps.googleusercontent.com';
+export const GOOGLE_CLIENT_ID = 966607533783-gfhonsihtd4bf6ov0ucs8t0qm62a1an9.apps.googleusercontent.com ;
 
 export const POLL_MS = 10_000;
 export const PUSH_DEBOUNCE_MS = 500;
