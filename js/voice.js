@@ -167,63 +167,127 @@ export class PauseSegmenter {
   }
 }
 
+// Frázy, ktorými sa diktovanie ukončí (bez diakritiky, malými písmenami).
+const STOP_PHRASES = [
+  'ukoncit', 'ukonci', 'ukoncime', 'ukoncujem', 'koniec', 'hotovo', 'stop', 'dost',
+  'to je (asi )?(uz )?(vsetko|koniec|vsjo)', 'to bude (asi )?(uz )?vsetko', 'to by bolo (asi )?(uz )?vsetko',
+  'to (mi )?staci', 'staci', 'viac (uz )?nemam', 'uz (viac )?nemam', 'uz nic( viac)?', 'nic viac',
+  'uz (je )?vsetko', 'a je to', 'to je (asi )?(uz )?vsetko',
+];
+const STOP_RE = new RegExp(`(?:^| )(?:${STOP_PHRASES.join('|')})(?= |$)`);
+
 /**
- * Spustí nepretržité počúvanie. onInterim(text) dostáva priebežný text už s čiarkami
- * medzi položkami. Počúvanie skončí ťukom (stop) alebo po chvíli ticha.
+ * Nájde ukončovaciu frázu („ukončiť“, „koniec“, „to bude všetko“, „viac už nemám“…).
+ * Vráti text pred ňou, alebo null.
+ */
+export function cutAtStopWord(text) {
+  const w = words(text);
+  const n = w.map(x => normalize(x).replace(/[^a-z0-9]/g, ''));
+  const joined = n.join(' ');
+  const m = STOP_RE.exec(joined);
+  if (!m) return null;
+  const start = m.index + (m[0].startsWith(' ') ? 1 : 0);
+  const idx = joined.slice(0, start).split(' ').filter(Boolean).length;
+  return w.slice(0, idx).join(' ').replace(/[\s,.;]+$/, '');
+}
+
+/**
+ * Spustí diktovanie. Počúva, kým používateľ nepovie „ukončiť“ alebo nezavolá stop()
+ * (krížik / mikrofón). Keď prehliadač rozpoznávanie po tichu sám ukončí, spustí sa znova
+ * a text pokračuje. Poistka: po `maxIdleMs` bez reči sa diktovanie ukončí.
+ * onInterim(text) dostáva priebežný text s čiarkami medzi položkami.
  * Vráti { promise (výsledný text s čiarkami), stop, abort }.
  */
-export function listen({ onInterim, pauseMs = PAUSES[getVoicePause()][1], silenceMs = 2500, startTimeoutMs = 8000 } = {}) {
-  const rec = new Recognition();
-  rec.lang = 'sk-SK';
-  rec.interimResults = true;
-  rec.continuous = true;
-  rec.maxAlternatives = 1;
+export function listen({ onInterim, pauseMs = PAUSES[getVoicePause()][1], maxIdleMs = 5 * 60 * 1000 } = {}) {
   const seg = new PauseSegmenter(pauseMs);
-  let full = '';
-  let timer = null;
-  let ended = false;
+  let committed = ''; // text z predchádzajúcich relácií rozpoznávania
+  let current = '';   // text aktuálnej relácie
+  let rec = null;
+  let finished = false;
+  let idleTimer = null;
+  let quickFails = 0;
+  let resolveP, rejectP;
+  const promise = new Promise((res, rej) => { resolveP = res; rejectP = rej; });
+  const full = () => [committed, current].filter(Boolean).join(' ');
+  const emit = () => onInterim && onInterim(seg.apply(full()));
 
-  const arm = ms => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { if (!ended) rec.stop(); }, ms);
+  const finish = err => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(idleTimer);
+    try { rec && rec.abort(); } catch (_) { /* už skončené */ }
+    if (err && !full()) rejectP(err);
+    else resolveP(seg.apply(full()));
   };
 
-  const promise = new Promise((resolve, reject) => {
-    rec.onresult = e => {
-      const parts = assembleResults([...e.results].map(r => r[0].transcript));
-      full = parts.join(' ');
-      // Hranica medzi samostatnými výsledkami je tiež pauza.
-      let n = 0;
+  const armIdle = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => finish(), maxIdleMs);
+  };
+
+  function session() {
+    const r = new Recognition();
+    rec = r;
+    r.lang = 'sk-SK';
+    r.interimResults = true;
+    r.continuous = true;
+    r.maxAlternatives = 1;
+    const base = words(committed).length;
+    const startedAt = Date.now();
+    let gotResult = false;
+    if (base) seg.addBreak(base); // nová relácia = nová položka
+
+    r.onresult = e => {
+      if (finished || r !== rec) return;
+      gotResult = true;
+      quickFails = 0;
+      const parts = assembleResults([...e.results].map(x => x[0].transcript));
+      let text = parts.join(' ');
+      const cut = cutAtStopWord(text);
+      if (cut !== null) text = cut;
+      current = text;
+      let n = base;
       parts.forEach((p, i) => {
         if (i > 0) seg.addBreak(n);
         n += words(p).length;
       });
-      seg.update(full, Date.now());
-      onInterim && onInterim(seg.apply(full));
-      arm(silenceMs);
+      seg.update(full(), Date.now());
+      emit();
+      armIdle();
+      if (cut !== null) finish();
     };
-    rec.onerror = e => {
-      ended = true;
-      clearTimeout(timer);
-      // Ak už niečo zaznelo, chyba na konci (napr. no-speech) nevadí.
-      if (full && e.error !== 'not-allowed') resolve(seg.apply(full));
-      else reject(new Error(errorText(e.error)));
+    r.onerror = e => {
+      if (finished || r !== rec) return;
+      if (e.error === 'no-speech' || e.error === 'aborted') return; // ticho nevadí, pokračujeme
+      finish(new Error(errorText(e.error)));
     };
-    rec.onend = () => {
-      ended = true;
-      clearTimeout(timer);
-      resolve(seg.apply(full));
+    r.onend = () => {
+      if (finished || r !== rec) return;
+      committed = full();
+      current = '';
+      // Ochrana proti nekonečnému reštartu, keď rozpoznávanie hneď padá.
+      quickFails = !gotResult && Date.now() - startedAt < 1000 ? quickFails + 1 : 0;
+      if (quickFails >= 5) return finish(new Error('Rozpoznávanie reči sa nedá spustiť. Skús to znova.'));
+      try {
+        session();
+      } catch (err) {
+        finish(err);
+      }
     };
-  });
-  rec.start();
-  arm(startTimeoutMs);
+    r.start();
+  }
+
+  session();
+  armIdle();
   return {
     promise,
-    stop: () => rec.stop(),
+    stop: () => finish(),
     abort: () => {
-      ended = true;
-      clearTimeout(timer);
-      rec.abort();
+      if (finished) return;
+      finished = true;
+      clearTimeout(idleTimer);
+      try { rec && rec.abort(); } catch (_) { /* nič */ }
+      resolveP('');
     }
   };
 }

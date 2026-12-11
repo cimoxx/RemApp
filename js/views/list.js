@@ -31,6 +31,11 @@ export function mountList(root, ctx, listId) {
     <div class="dock">
       <div class="suggest" id="suggest" role="listbox" aria-label="Návrhy" hidden></div>
       <div class="chips" id="chips" aria-label="Časté položky"></div>
+      <div class="voice-bar" id="voice-bar" role="status" hidden>
+        <span class="voice-rec" aria-hidden="true"></span>
+        <span class="voice-bar-text">Počúvam… diktuj s pauzou medzi položkami. Ukončíš slovom <b>„ukončiť“</b>, „to bude všetko“… alebo krížikom.</span>
+        <button type="button" class="icon-btn voice-stop" data-act="voice-stop" aria-label="Ukončiť diktovanie">${icon('x')}</button>
+      </div>
       <form class="add-form" id="add-form" autocomplete="off">
         <input id="add-input" class="add-input" type="text" placeholder="Pridať položku…" enterkeyhint="enter"
           autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" maxlength="80"
@@ -232,11 +237,16 @@ export function mountList(root, ctx, listId) {
   let listening = null;
   micBtn.hidden = !voiceSupported();
 
+  const voiceBar = $('#voice-bar');
+  $('[data-act=voice-stop]').addEventListener('click', () => listening && listening.stop());
+
   function setListening(on) {
+    voiceBar.hidden = !on;
+    if (on) chipsEl.hidden = true;
     micBtn.classList.toggle('is-listening', on);
     micBtn.setAttribute('aria-pressed', String(on));
     micBtn.setAttribute('aria-label', on ? 'Ukončiť počúvanie' : 'Hlasové zadávanie');
-    input.placeholder = on ? 'Počúvam… medzi položkami krátka pauza' : placeholder;
+    input.placeholder = on ? 'Počúvam…' : placeholder;
   }
 
   async function startVoice() {

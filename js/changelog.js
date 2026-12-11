@@ -1,6 +1,15 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.4.0',
+    date: '2026-12-11',
+    changes: [
+      'Nastavenia → Nechať obrazovku zapnutú: telefón sa počas nákupu nezamyká (vypnuté / v otvorenom zozname / vždy). Po 30 minútach bez dotyku obrazovka zhasne ako zvyčajne.',
+      'Diktovanie už neskončí po tichu. Ukončíš ho slovom „ukončiť“, „koniec“, „hotovo“, frázou „to bude všetko“, „to je všetko“, „viac už nemám“, „už nič“ a podobne – alebo krížikom v lište „Počúvam…“.',
+      'Keď prehliadač rozpoznávanie po tichu sám preruší, appka ho nenápadne spustí znova a text nadviaže ako novú položku.'
+    ]
+  },
+  {
     version: '1.3.1',
     date: '2026-12-11',
     changes: [

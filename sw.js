@@ -36,6 +36,7 @@ const SHELL = [
   './js/views/settings.js',
   './js/views/voice-review.js',
   './js/voice.js',
+  './js/wake.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

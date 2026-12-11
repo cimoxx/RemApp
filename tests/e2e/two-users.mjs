@@ -223,7 +223,7 @@ try {
   {
     const count = () => a.page.$$eval('.item-row:not(.is-checked)', els => els.length);
     const n0 = await count();
-    await a.page.evaluate(() => { window.__VOICE_TEXT = 'dva rožky, kilo jabĺk a chlieb'; });
+    await a.page.evaluate(() => { window.__VOICE_TEXT = 'dva rožky, kilo jabĺk a chlieb ukončiť'; });
     await a.page.click('[data-act=mic]');
     await a.page.waitForSelector('.sheet .voice-row');
     assert.deepEqual(await a.page.$$eval('.voice-name', els => els.map(e => e.value)), ['Rožky', 'jabĺk', 'chlieb']);
@@ -240,6 +240,9 @@ try {
     step('Hlas: kontrola rozpoznaných položiek, oprava názvu, pridanie a Späť');
 
     await a.page.evaluate(() => { location.hash = '#/settings'; });
+    await a.page.click('#wake-card label:has-text("V otvorenom zozname")');
+    assert.equal(await a.page.isChecked('input[name=wake-mode][value=list]'), true);
+    await a.page.locator('#wake-card').screenshot({ path: path.join(SHOTS, '08b-wake-settings.png') });
     await a.page.click('#voice-card label:has-text("Pridať hneď")');
     assert.equal(await a.page.isChecked('input[name=voice-mode][value=direct]'), true);
     await sleep(300);
@@ -248,6 +251,10 @@ try {
     await a.page.waitForSelector('[data-act=mic]');
     await a.page.evaluate(() => { window.__VOICE_TEXT = 'pol kila syra a potom chlieb'; });
     await a.page.click('[data-act=mic]');
+    await a.page.waitForSelector('#voice-bar:not([hidden])');
+    await sleep(1500);
+    assert.equal(await a.page.$('.item-row:has-text("Syra")'), null, 'bez ukončenia sa ešte nepridáva');
+    await a.page.click('[data-act=voice-stop]');
     await a.page.waitForSelector('.item-row:has-text("Syra") .item-qty:has-text("0,5 kg")');
     await a.page.waitForSelector('.item-row:has-text("Chlieb")');
     assert.equal(await a.page.$('.sheet'), null, 'v režime „Pridať hneď“ sa nič nepotvrdzuje');
@@ -261,7 +268,7 @@ try {
     await a.page.evaluate(() => {
       window.__VOICE_TEXT = '';
       window.__VOICE_STEPS = [[100, 'chle'], [250, 'chleba'], [1300, 'chleba šun'], [1450, 'chleba šunka'],
-        [2500, 'chleba šunka sír'], [3500, 'chleba šunka sír paradajky'], [4600, 'chleba šunka sír paradajky paprika']];
+        [2500, 'chleba šunka sír'], [3500, 'chleba šunka sír paradajky'], [4600, 'chleba šunka sír paradajky paprika'], [5200, 'chleba šunka sír paradajky paprika to bude všetko']];
     });
     await a.page.click('[data-act=mic]');
     await a.page.waitForFunction(() => document.querySelector('#add-input').value === 'chleba, šunka, sír');
@@ -273,7 +280,7 @@ try {
     await a.page.waitForSelector('.item-row:has-text("Paprika")', { state: 'detached' });
     assert.equal(await count(), n0);
     await a.page.evaluate(() => { window.__VOICE_STEPS = null; });
-    step('Hlas: diktovanie s pauzami → 5 samostatných položiek, ukončené po chvíli ticha');
+    step('Hlas: diktovanie s pauzami → 5 samostatných položiek, ukončené frázou „to bude všetko“');
   }
 
   await a.page.click('[data-act=back]');

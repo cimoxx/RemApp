@@ -127,3 +127,18 @@ test('hlas: kumulatívne výsledky z Androidu sa nezdvoja', () => {
   assert.deepEqual(assembleResults(['chleba', 'chleba šunka', 'syr']), ['chleba šunka', 'syr']);
   assert.deepEqual(assembleResults(['chleba šunka', 'chleba', '']), ['chleba šunka']);
 });
+
+import { cutAtStopWord } from '../js/voice.js';
+
+test('hlas: slovo „ukončiť“ ukončí diktovanie a nezapíše sa', () => {
+  assert.equal(cutAtStopWord('chleba šunka ukončiť'), 'chleba šunka');
+  assert.equal(cutAtStopWord('chleba Ukonči.'), 'chleba');
+  assert.equal(cutAtStopWord('ukončiť'), '');
+  assert.equal(cutAtStopWord('mlieko koniec'), 'mlieko');
+  assert.equal(cutAtStopWord('mlieko a chlieb'), null);
+  assert.equal(cutAtStopWord('syr šunka to bude všetko'), 'syr šunka');
+  assert.equal(cutAtStopWord('syr, viac už nemám'), 'syr');
+  assert.equal(cutAtStopWord('rožky to je všetko'), 'rožky');
+  assert.equal(cutAtStopWord('chlieb hotovo'), 'chlieb');
+  assert.equal(cutAtStopWord('stopky chlieb'), null);
+});

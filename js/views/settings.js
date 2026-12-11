@@ -6,6 +6,7 @@ import { categoryOf, DEFAULT_ORDER } from '../categories.js';
 import { CHANGELOG } from '../changelog.js';
 import { icon, toast, confirmDialog } from '../ui.js';
 import { escapeHtml, normalize, relativeTime } from '../util.js';
+import { WAKE_MODES, wakeSupported, getWakeMode, setWakeMode, isWakeActive, onWakeChange } from '../wake.js';
 import { MODES, PAUSES, getVoiceMode, setVoiceMode, getVoicePause, setVoicePause, voiceSupported } from '../voice.js';
 
 const STATUS_TEXT = {
@@ -68,7 +69,7 @@ export function mountSettings(root, ctx) {
       <section class="card" id="voice-card">
         <h2 class="card-title">Hlasové zadávanie</h2>
         ${voiceSupported() ? `
-          <p class="card-help">Ťukni na mikrofón a diktuj položky s krátkou pauzou medzi nimi: „chlieb … šunka … syr … paradajky“. Funguje aj „mlieko, dva rožky a chlieb“. Po chvíli ticha alebo ďalšom ťuku na mikrofón sa počúvanie ukončí. Potrebuje internet. Nastavenia platia pre toto zariadenie.</p>
+          <p class="card-help">Ťukni na mikrofón a diktuj položky s krátkou pauzou medzi nimi: „chlieb … šunka … syr … paradajky“. Funguje aj „mlieko, dva rožky a chlieb“. Diktovanie ukončíš slovom „ukončiť“, „koniec“, „hotovo“ či vetou „to bude všetko“ alebo „viac už nemám“ – alebo krížikom v lište „Počúvam…“. Potrebuje internet. Nastavenia platia pre toto zariadenie.</p>
           <div class="voice-mode" role="radiogroup" aria-label="Režim hlasového zadávania">
             ${Object.entries({
               review: 'Ukáže rozpoznané položky, opravíš ich a potvrdíš.',
@@ -91,6 +92,21 @@ export function mountSettings(root, ctx) {
             <p class="card-help voice-pause-help">Ak ti appka delí jednu položku na dve (napr. „mlieko“ a „polotučné“), zvoľ dlhšiu pauzu. Ak spája viac položiek do jednej, kratšiu.</p>
           </div>` : `
           <p class="card-help">Tento prehliadač hlasové zadávanie nepodporuje. Funguje v Chrome na Androide aj na počítači.</p>`}
+      </section>
+
+      <section class="card" id="wake-card">
+        <h2 class="card-title">Nechať obrazovku zapnutú</h2>
+        ${wakeSupported() ? `
+          <p class="card-help">Telefón sa počas nákupu nebude zamykať. Po 30 minútach bez dotyku obrazovka zhasne ako zvyčajne, aby sa batéria nevybila. Nastavenie platí pre toto zariadenie.</p>
+          <div class="voice-mode" role="radiogroup" aria-label="Nechať obrazovku zapnutú">
+            ${Object.entries(WAKE_MODES).map(([k, [label, help]]) => `
+              <label class="cat-opt">
+                <input type="radio" name="wake-mode" value="${k}" ${getWakeMode() === k ? 'checked' : ''}>
+                <span><b>${escapeHtml(label)}</b><small>${escapeHtml(help)}</small></span>
+              </label>`).join('')}
+          </div>
+          <p class="card-help wake-status" id="wake-status"></p>` : `
+          <p class="card-help">Tento prehliadač nevie nechať obrazovku zapnutú. Funguje v Chrome na Androide.</p>`}
       </section>
 
       <section class="card">
@@ -146,6 +162,17 @@ export function mountSettings(root, ctx) {
       danger: true
     });
     if (ok) ctx.logout();
+  });
+  const renderWake = () => {
+    const el = $('#wake-status');
+    if (el) el.textContent = isWakeActive() ? '☀️ Obrazovka je teraz udržiavaná zapnutá.' : '';
+  };
+  const offWake = onWakeChange(renderWake);
+  renderWake();
+  $('#wake-card').addEventListener('change', e => {
+    if (e.target.name !== 'wake-mode') return;
+    setWakeMode(e.target.value);
+    toast(`Obrazovka: ${WAKE_MODES[e.target.value][0].toLowerCase()}`, { type: 'success' });
   });
   $('#voice-card').addEventListener('change', e => {
     if (e.target.name === 'voice-pause') {
@@ -377,6 +404,7 @@ export function mountSettings(root, ctx) {
     update,
     destroy() {
       offStatus();
+      offWake();
       document.removeEventListener('visibilitychange', onFocusBack);
     }
   };

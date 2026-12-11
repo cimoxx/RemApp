@@ -12,6 +12,7 @@ import { mountHome } from './js/views/home.js';
 import { mountList } from './js/views/list.js';
 import { mountSettings } from './js/views/settings.js';
 import { initPullToRefresh } from './js/pull-refresh.js';
+import { initWakeLock, setOnList } from './js/wake.js';
 
 const html = document.documentElement;
 const viewEl = document.getElementById('view');
@@ -104,6 +105,7 @@ function route() {
     currentRoute = 'home';
     current = mountHome(viewEl, ctx);
   }
+  setOnList(currentRoute === 'list');
   viewEl.focus({ preventScroll: true });
 }
 
@@ -257,6 +259,7 @@ function registerServiceWorker() {
 async function boot() {
   window.__remappBooted = true; // poistka v js/boot-guard.js: moduly sa načítali
   registerServiceWorker();
+  initWakeLock();
   initPullToRefresh(viewEl, refreshAll);
   document.getElementById('app-version').textContent = `v${self.APP_VERSION}`;
   try {
