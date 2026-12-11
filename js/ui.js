@@ -7,6 +7,7 @@ const PATHS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  'cloud-check': '<path d="m17 15-5.5 5.5L9 18"/><path d="M5 17.74A7 7 0 1 1 15.71 10h1.79a4.5 4.5 0 0 1 1.5 8.74"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
   next: '<path d="m9 18 6-6-6-6"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -51,6 +52,8 @@ export function toast(text, { type = 'info', action = null, duration } = {}) {
   const host = document.getElementById('toast-host');
   clearTimeout(toastTimer);
   host.innerHTML = '';
+  // Otvorené spodné okno (PIN, úprava, rozpoznané položky): toast hore, aby nezakryl pole ani tlačidlá.
+  host.classList.toggle('toast-top', !!document.querySelector('.sheet'));
   const node = el(`
     <div class="toast toast-${type}" role="${type === 'error' ? 'alert' : 'status'}">
       <span class="toast-text">${escapeHtml(text)}</span>

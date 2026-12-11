@@ -1,7 +1,7 @@
 // Domovská obrazovka: prehľad zoznamov.
 import * as store from '../store.js';
 import { icon } from '../ui.js';
-import { escapeHtml, plural } from '../util.js';
+import { ago, escapeHtml } from '../util.js';
 import { openListForm } from './list-form.js';
 import * as hidden from '../hidden.js';
 
@@ -91,7 +91,9 @@ export function mountHome(root, ctx) {
     const total = store.itemsOf(l.id).length;
     const mine = store.isOwner(l);
     const kind = l.shared ? (mine ? 'Zdieľaný' : 'Zdieľaný partnerom') : 'Súkromný';
-    const meta = total === 0 ? 'prázdny' : pending === 0 ? 'všetko kúpené' : `${pending} ${plural(pending, ['položka', 'položky', 'položiek'])} na kúpu`;
+    // Počet je v odznaku; druhý riadok ukáže, čo naposledy pribudlo.
+    const latest = pending ? store.itemsOf(l.id).filter(it => !it.checked).reduce((a, b) => (b.createdAt > a.createdAt ? b : a)) : null;
+    const meta = total === 0 ? 'prázdny' : pending === 0 ? 'všetko kúpené' : `naposledy ${escapeHtml(latest.name)} · ${ago(latest.createdAt)}`;
     return `
       <div class="list-card${ro ? ' is-reorder' : ''}${isSecret ? ' is-hidden-list' : ''}" data-id="${escapeHtml(l.id)}">
         <button type="button" class="list-card-main" data-act="open" ${ro ? 'tabindex="-1"' : ''}>

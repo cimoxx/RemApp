@@ -1,6 +1,22 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.6.0',
+    date: '2026-12-11',
+    changes: [
+      'Čitateľnejšie farby: tmavý text na zelených tlačidlách, tmavšie odškrtnuté položky a upozornenie „už je v zozname“ (lepšie aj na slnku v obchode).',
+      'Správy (toasty) sa pri otvorenom okne zobrazia hore, takže už nezakryjú PIN ani rozpoznané položky.',
+      'Väčšia plocha krúžku na odškrtnutie.',
+      'Pri prvom otvorení zoznamu krátka ukážka gest a tip. V Nastaveniach je nová sekcia „Ako ovládať“.',
+      'Keď gesto od okraja obrazovky telefón vezme ako „Späť“, appka ponúkne návrat do zoznamu.',
+      'Stav synchronizácie: keď je všetko v poriadku, iba ikonka obláčika. Text sa ukáže len pri čakaní, offline alebo chybe.',
+      'Obnovenie potiahnutím nadol: pri úspechu iba fajka v krúžku, bez správy.',
+      'Karta zoznamu na prehľade ukazuje, čo naposledy pribudlo a kedy.',
+      'Nastavenia sú v rozbaľovacích sekciách.',
+      'Kratšia lišta pri diktovaní (celý návod iba prvýkrát) a pri skrytí zoznamu už neprezradíme, ako sa otvára.'
+    ]
+  },
+  {
     version: '1.5.1',
     date: '2026-12-11',
     changes: ['Ikona zmenená na neónové zelené „R“.']

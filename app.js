@@ -7,7 +7,7 @@ import * as store from './js/store.js';
 import * as sync from './js/sync.js';
 import * as auth from './js/auth.js';
 import * as push from './js/push.js';
-import { closeAllSheets, toast } from './js/ui.js';
+import { closeAllSheets, icon, toast } from './js/ui.js';
 import { mountHome } from './js/views/home.js';
 import { mountList } from './js/views/list.js';
 import { mountSettings } from './js/views/settings.js';
@@ -28,7 +28,7 @@ const navStack = [];
 
 const PILL = {
   idle: ['…', 'Čakám na synchronizáciu'],
-  ok: ['OK', 'Synchronizované'],
+  ok: ['', 'Synchronizované'],
   syncing: ['Sync', 'Synchronizujem'],
   pending: ['Čaká', 'Neodoslané zmeny'],
   offline: ['Offline', 'Si offline – zmeny sa odošlú po pripojení'],
@@ -38,7 +38,7 @@ const PILL = {
 const syncPill = document.createElement('button');
 syncPill.type = 'button';
 syncPill.className = 'sync-pill';
-syncPill.innerHTML = '<span class="dot" aria-hidden="true"></span><span class="sync-text"></span>';
+syncPill.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="sync-text"></span>${icon('cloud-check', 'sync-ok')}`;
 syncPill.addEventListener('click', () => {
   const s = sync.getStatus();
   if (s.message) toast(s.message, { type: s.state === 'error' ? 'error' : 'info' });
@@ -85,10 +85,17 @@ function onHashChange() {
   route();
 }
 
+let lastListId = '';
+
 function route() {
   if (!session) return;
   closeAllSheets();
   const hash = location.hash || '#/';
+  // Android: potiahnutie položky od ľavého okraja chytí systémové „Späť“. Ak appka práve
+  // opustila zoznam tesne po dotyku pri okraji, ponúkni návrat.
+  const leftByEdge = currentRoute === 'list' && lastListId && hash !== `#/list/${lastListId}` &&
+    Date.now() - (window.__remappEdgeAt || 0) < 900;
+  const edgeListId = lastListId;
   current && current.destroy();
   viewEl.innerHTML = '';
   const ctx = { navigate, back, syncPill, isLoading, session, logout };
@@ -101,6 +108,7 @@ function route() {
     hidden.requestUnlock().then(ok => ok && navigate(hash));
   } else if (m && store.getList(m[1])) {
     currentRoute = 'list';
+    lastListId = m[1];
     current = mountList(viewEl, ctx, m[1]);
     push.clearForList(m[1]);
   } else if (hash === '#/settings') {
@@ -114,6 +122,13 @@ function route() {
   }
   setOnList(currentRoute === 'list');
   viewEl.focus({ preventScroll: true });
+  if (leftByEdge) {
+    window.__remappEdgeAt = 0;
+    toast('Gesto od okraja telefón vzal ako „Späť“. Položku potiahni od stredu.', {
+      action: { label: 'Vrátiť sa', fn: () => navigate(`#/list/${edgeListId}`) },
+      duration: 6000
+    });
+  }
 }
 
 store.subscribe(() => current && current.update());
@@ -234,7 +249,7 @@ async function refreshAll() {
   if (!session) return;
   if (s.state === 'offline') toast('Si offline. Zmeny sa odošlú po pripojení.');
   else if (s.state === 'error') toast(s.message || 'Synchronizácia zlyhala.', { type: 'error' });
-  else toast('Aktuálne', { type: 'success', duration: 1200 });
+  else return 'ok'; // úspech ukáže fajka v krúžku obnovenia, bez toastu
 }
 
 function registerServiceWorker() {

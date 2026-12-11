@@ -41,6 +41,20 @@ export function mountSettings(root, ctx) {
         <button type="button" class="btn btn-ghost btn-block" data-act="logout">${icon('logout')}<span>Odhlásiť sa</span></button>
       </section>
 
+      <section class="card" id="help-card">
+        <h2 class="card-title">Ako ovládať</h2>
+        <dl class="help-list">
+          <div><dt>Ťuk na položku</dt><dd>úprava (názov, množstvo, poznámka, oddelenie)</dd></div>
+          <div><dt>Potiahni doprava</dt><dd>kúpené; pri kúpenej položke späť do zoznamu</dd></div>
+          <div><dt>Potiahni doľava</dt><dd>zmazať (pár sekúnd ide vrátiť cez „Späť“)</dd></div>
+          <div><dt>Ťuk na krúžok</dt><dd>kúpené / späť bez potiahnutia</dd></div>
+          <div><dt>Potiahni zoznam nadol</dt><dd>obnoviť a stiahnuť novú verziu appky</dd></div>
+          <div><dt>Mikrofón</dt><dd>diktovanie, ukončíš slovom „hotovo“</dd></div>
+        </dl>
+        <p class="card-help">Položku ťahaj od stredu, nie od okraja – gesto od okraja telefón berie ako „Späť“.</p>
+        <button type="button" class="btn btn-ghost btn-block" data-act="tip-reset">Znova ukázať tip v zozname</button>
+      </section>
+
       <section class="card" id="notify-card">
         <h2 class="card-title">Upozornenia</h2>
         <div id="notify-device" class="notify-block"></div>
@@ -155,6 +169,48 @@ export function mountSettings(root, ctx) {
 
   root.querySelector('[data-slot=sync]').replaceWith(ctx.syncPill);
   const $ = s => root.querySelector(s);
+
+  /* Rozbaľovacie sekcie: Účet ostáva otvorený, ostatné sa otvárajú ťukom na nadpis.
+     Otvorené sekcie si appka pamätá do zatvorenia. */
+  const FOLD_KEY = 'remapp_settings_open';
+  let openFolds;
+  try { openFolds = new Set(JSON.parse(sessionStorage.getItem(FOLD_KEY) || '[]')); } catch (_) { openFolds = new Set(); }
+  function decorateFold(card) {
+    const title = card.querySelector('.card-title');
+    if (!title) return;
+    const open = openFolds.has(card.dataset.fold);
+    card.classList.add('is-foldable');
+    card.classList.toggle('is-collapsed', !open);
+    title.setAttribute('role', 'button');
+    title.tabIndex = 0;
+    title.setAttribute('aria-expanded', String(open));
+  }
+  function toggleFold(card) {
+    const k = card.dataset.fold;
+    if (openFolds.has(k)) openFolds.delete(k);
+    else openFolds.add(k);
+    try { sessionStorage.setItem(FOLD_KEY, JSON.stringify([...openFolds])); } catch (_) { /* nevadí */ }
+    decorateFold(card);
+  }
+  [...root.querySelectorAll('main > section.card')].slice(1).forEach((card, i) => {
+    card.dataset.fold = card.id || (card.querySelector('.card-title') || {}).textContent || String(i);
+    decorateFold(card);
+  });
+  root.addEventListener('click', e => {
+    const t = e.target.closest('.is-foldable .card-title');
+    if (t) toggleFold(t.closest('.card'));
+  });
+  root.addEventListener('keydown', e => {
+    const t = e.target.closest('.is-foldable .card-title');
+    if (t && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      toggleFold(t.closest('.card'));
+    }
+  });
+  $('[data-act=tip-reset]').addEventListener('click', () => {
+    try { localStorage.removeItem('remapp_tip_gestures'); } catch (_) { /* nevadí */ }
+    toast('Tip sa ukáže pri ďalšom otvorení zoznamu.', { type: 'success' });
+  });
 
   $('[data-act=back]').addEventListener('click', () => ctx.back());
   $('[data-act=logout]').addEventListener('click', async () => {
@@ -408,6 +464,7 @@ export function mountSettings(root, ctx) {
           <button type="button" class="btn btn-ghost" data-act="pin-change">${icon('lock')}<span>Zmeniť PIN</span></button>
           ${bioOk ? `<button type="button" class="btn btn-ghost" data-act="bio-toggle">${icon('finger')}<span>${hidden.bioEnabled() ? 'Vypnúť odtlačok' : 'Zapnúť odtlačok'}</span></button>` : ''}
         </div>` : ''}`;
+    decorateFold($('#hidden-card'));
   }
   $('#hidden-card').addEventListener('click', async e => {
     const act = e.target.closest('[data-act]')?.dataset.act;

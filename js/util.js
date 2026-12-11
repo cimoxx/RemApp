@@ -94,3 +94,17 @@ export function plural(n, [one, few, many]) {
   if (n >= 2 && n <= 4) return few;
   return many;
 }
+
+/** „práve teraz“, „pred 5 min“, „pred 3 h“, „včera“, „pred 4 dňami“, „12. 11.“ */
+export function ago(ts, now = Date.now()) {
+  const min = Math.floor((now - ts) / 60000);
+  if (min < 1) return 'práve teraz';
+  if (min < 60) return `pred ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `pred ${h} h`;
+  const d = Math.floor(h / 24);
+  if (d === 1) return 'včera';
+  if (d < 7) return `pred ${d} dňami`;
+  const dt = new Date(ts);
+  return `${dt.getDate()}. ${dt.getMonth() + 1}.`;
+}

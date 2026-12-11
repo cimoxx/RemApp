@@ -97,7 +97,8 @@ export function openListSettings(listId, { onDeleted } = {}) {
       if (hide && !hidden.hasPin() && !(await hidden.setupPin())) return toast('Zoznam ostal viditeľný – PIN nebol nastavený.');
       if (hide) await hidden.requestUnlock(); // práve tu je odomknuté; istota pri inom zariadení
       await hidden.setHidden(listId, hide);
-      toast(hide ? 'Zoznam je skrytý. Otvoríš ho podržaním loga RemApp.' : 'Zoznam je opäť viditeľný v prehľade.', { type: 'success' });
+      // Bez návodu v toaste: na prehľade by prezradil skrytý zoznam každému, kto sa pozerá na displej.
+      toast(hide ? 'Zoznam je skrytý.' : 'Zoznam je opäť viditeľný v prehľade.', { type: 'success' });
       return;
     }
     if (sharingChanged) toast(patch.shared ? 'Zoznam je teraz zdieľaný s partnerom.' : 'Zoznam je teraz súkromný.', { type: 'success' });

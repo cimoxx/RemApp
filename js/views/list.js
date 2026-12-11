@@ -17,6 +17,16 @@ import { autocorrect } from '../autocorrect.js';
 import { voiceSupported, listen, parseSpoken, resolveName, getVoiceMode } from '../voice.js';
 
 const LONG_PRESS_MS = 480;
+const TIP_KEY = 'remapp_tip_gestures';
+const VOICE_TIP_KEY = 'remapp_tip_voice';
+let nudgedThisSession = false; // ukážka gest sa prehrá najviac raz za otvorenie appky
+const seen = key => { try { return !!localStorage.getItem(key); } catch (_) { return true; } };
+const markSeen = key => { try { localStorage.setItem(key, '1'); } catch (_) { /* nevadí */ } };
+const TIP_HTML = `
+  <div class="tip-card" role="note">
+    <p class="tip-text"><b>Potiahni položku doprava</b> = kúpené, <b>doľava</b> = zmazať. Ťuk na položku ju upraví, ťuk na krúžok ju odškrtne.</p>
+    <button type="button" class="btn btn-ghost tip-ok" data-act="tip-ok">Rozumiem</button>
+  </div>`;
 const SWIPE_START_PX = 12;
 
 export function mountList(root, ctx, listId) {
@@ -38,7 +48,7 @@ export function mountList(root, ctx, listId) {
       <div class="chips" id="chips" aria-label="Časté položky"></div>
       <div class="voice-bar" id="voice-bar" role="status" hidden>
         <span class="voice-rec" aria-hidden="true"></span>
-        <span class="voice-bar-text">Počúvam… diktuj s pauzou medzi položkami. Ukončíš slovom <b>„ukončiť“</b>, „to bude všetko“… alebo krížikom.</span>
+        <span class="voice-bar-text"></span>
         <button type="button" class="icon-btn voice-stop" data-act="voice-stop" aria-label="Ukončiť diktovanie">${icon('x')}</button>
       </div>
       <form class="add-form" id="add-form" autocomplete="off">
@@ -129,8 +139,18 @@ export function mountList(root, ctx, listId) {
           </section>`;
       }
     }
-    itemsEl.innerHTML = html;
+    const showTip = open.length > 0 && !seen(TIP_KEY);
+    itemsEl.innerHTML = (showTip ? TIP_HTML : '') + html;
     settleId = null;
+    if (showTip && !nudgedThisSession && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Jednorazová ukážka: prvá položka sa jemne pohne doprava (Kúpené) a doľava (Zmazať).
+      nudgedThisSession = true;
+      const first = itemsEl.querySelector('.item-row:not(.is-checked)');
+      if (first) {
+        first.classList.add('nudge');
+        setTimeout(() => first.classList.remove('nudge'), 2700);
+      }
+    }
 
     if (flashId) {
       const row = itemsEl.querySelector(`[data-id="${CSS.escape(flashId)}"]`);
@@ -246,6 +266,13 @@ export function mountList(root, ctx, listId) {
   $('[data-act=voice-stop]').addEventListener('click', () => listening && listening.stop());
 
   function setListening(on) {
+    if (on) {
+      // Celý návod iba pri prvom diktovaní, potom krátka lišta.
+      voiceBar.querySelector('.voice-bar-text').innerHTML = seen(VOICE_TIP_KEY)
+        ? 'Počúvam… ukončíš slovom <b>„hotovo“</b>'
+        : 'Počúvam… diktuj s pauzou medzi položkami. Ukončíš slovom <b>„hotovo“</b>, „to bude všetko“… alebo krížikom.';
+      markSeen(VOICE_TIP_KEY);
+    }
     voiceBar.hidden = !on;
     if (on) chipsEl.hidden = true;
     micBtn.classList.toggle('is-listening', on);
@@ -367,7 +394,10 @@ export function mountList(root, ctx, listId) {
   itemsEl.addEventListener('click', async e => {
     const act = e.target.closest('[data-act]');
     // Krúžok z klávesnice (Enter/medzerník na tlačidle). Dotyk a myš rieši pointer gesto.
-    if (act?.dataset.act === 'toggle' && e.detail === 0) {
+    if (act?.dataset.act === 'tip-ok') {
+      markSeen(TIP_KEY);
+      render();
+    } else if (act?.dataset.act === 'toggle' && e.detail === 0) {
       toggle(act.closest('[data-id]').dataset.id);
     } else if (act?.dataset.act === 'clear') {
       const undo = await store.clearChecked(listId);
@@ -393,6 +423,7 @@ export function mountList(root, ctx, listId) {
 
   itemsEl.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
+    if (e.pointerType === 'touch' && e.clientX < 32) window.__remappEdgeAt = Date.now(); // poistka v app.js (route)
     const content = e.target.closest('.item-content');
     if (!content) return;
     const row = content.closest('.item-row');

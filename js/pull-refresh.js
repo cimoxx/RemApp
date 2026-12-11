@@ -65,11 +65,23 @@ export function initPullToRefresh(root, onRefresh) {
     ind.classList.add('is-busy', 'is-returning');
     set(56, false);
     if (navigator.vibrate) navigator.vibrate(10);
+    let result;
     try {
-      await onRefresh();
+      result = await onRefresh();
     } finally {
       busy = false;
       ind.classList.remove('is-busy');
+    }
+    if (result === 'ok') {
+      // úspech: krátko fajka namiesto toastu
+      const bubble = ind.querySelector('.ptr-bubble');
+      bubble.innerHTML = icon('check');
+      ind.classList.add('is-done');
+      await new Promise(r => setTimeout(r, 650));
+      ind.classList.remove('is-done');
+      reset();
+      setTimeout(() => { bubble.innerHTML = icon('refresh'); }, 230);
+    } else {
       reset();
     }
   };

@@ -126,6 +126,11 @@ async function addItems(page, names) {
   }
 }
 
+// Nastavenia majú rozbaľovacie sekcie: pre test otvoriť všetky.
+async function expandSettings(page) {
+  await page.waitForSelector('.settings .is-foldable');
+  await page.$$eval('.card.is-collapsed .card-title', els => els.forEach(e => e.click()));
+}
 const rowNames = page => page.$$eval('.item-row:not(.is-checked) .item-name', els => els.map(e => e.textContent));
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 const step = msg => console.log('✓', msg);
@@ -214,7 +219,8 @@ try {
       if (i === 12) await a.page.screenshot({ path: path.join(SHOTS, '02b-pull-to-refresh.png') });
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await a.page.waitForSelector('.toast:has-text("Aktuálne")');
+    await a.page.waitForSelector('.ptr.is-done'); // úspech = fajka v krúžku, bez toastu
+    assert.equal(await a.page.$('.toast:has-text("Aktuálne")'), null);
     assert.ok(a.bodies.length > before, 'potiahnutie nadol spustilo synchronizáciu');
     step('A: potiahnutie nadol obnovilo zoznam');
   }
@@ -240,6 +246,7 @@ try {
     step('Hlas: kontrola rozpoznaných položiek, oprava názvu, pridanie a Späť');
 
     await a.page.evaluate(() => { location.hash = '#/settings'; });
+    await expandSettings(a.page);
     await a.page.click('#wake-card label:has-text("V otvorenom zozname")');
     assert.equal(await a.page.isChecked('input[name=wake-mode][value=list]'), true);
     await a.page.locator('#wake-card').screenshot({ path: path.join(SHOTS, '08b-wake-settings.png') });
@@ -379,6 +386,7 @@ try {
 
   // ---------------------------------------------------------------- nastavenia
   await a.page.goto(BASE + '#/settings');
+  await expandSettings(a.page);
   await a.page.waitForSelector('.hist-row');
   await shot(a.page, '06-settings');
   const histA = await a.page.$$eval('.hist-name', els => els.map(e => e.textContent));
@@ -386,6 +394,7 @@ try {
   await a.page.click('.hist-row:has-text("Banány") [data-del]');
   await synced(a.page);
   await b.page.goto(BASE + '#/settings');
+  await expandSettings(b.page);
   await synced(b.page);
   const histB = await b.page.$$eval('.hist-name', els => els.map(e => e.textContent));
   assert.ok(!histB.includes('Banány') && !histB.includes('Prsteň zlatý'));
