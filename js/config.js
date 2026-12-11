@@ -5,7 +5,7 @@ export const GOOGLE_CLIENT_ID = '966607533783-gfhonsihtd4bf6ov0ucs8t0qm62a1an9.a
 // Push notifikácie (README, krok 7). Kým je FIREBASE_CONFIG null, appka funguje bez upozornení.
 // Firebase → Project settings → General → Your apps → Web app → SDK setup and configuration (Config).
 // Tieto hodnoty nie sú tajné, pokojne môžu byť na GitHube.
-export const FIREBASE_CONFIG = const firebaseConfig = {
+export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyD2dbwFjFj_5gg0OVgRwhLfE3fSovEngjg",
   authDomain: "remapp-517413.firebaseapp.com",
   projectId: "remapp-517413",
@@ -14,7 +14,6 @@ export const FIREBASE_CONFIG = const firebaseConfig = {
   appId: "1:966607533783:web:4d3864c05654df437e2292",
   measurementId: "G-8CWRGVP8YB"
 };
-;
 // Príklad:
 // export const FIREBASE_CONFIG = {
 //   apiKey: 'AIza…',

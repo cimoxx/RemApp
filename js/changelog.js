@@ -1,6 +1,13 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.1.1',
+    date: '2026-12-11',
+    changes: [
+      'Zapnuté push upozornenia (doplnené nastavenie Firebase).'
+    ]
+  },
+  {
     version: '1.1.0',
     date: '2026-12-11',
     changes: [
