@@ -9,6 +9,9 @@
  *   CLIENT_ID       – OAuth Client ID (…apps.googleusercontent.com)
  *   ALLOWED_EMAILS  – povolené účty, oddelené čiarkou: ja@gmail.com, partner@gmail.com
  *   SPREADSHEET_ID  – voliteľné; ak je script viazaný na Sheet, netreba
+ *   FCM_SERVICE_ACCOUNT – voliteľné; celý JSON kľúč service accountu z Firebase
+ *                     (Project settings → Service accounts → Generate new private key).
+ *                     Bez neho appka funguje, len neposiela push notifikácie.
  *
  * Prihlásenie: klient pošle Google ID token (JWT z Google Identity Services). Server ho overí
  * cez tokeninfo (podpis + exp), skontroluje aud == CLIENT_ID, iss, email_verified a allowlist
@@ -17,7 +20,7 @@
  * prístup okamžite. UrlFetch (tokeninfo) sa volá iba pri prihlásení.
  */
 
-const BACKEND_VERSION = '1.0.0';
+const BACKEND_VERSION = '1.1.0';
 const SESSION_DAYS = 30;
 const TOMBSTONE_DAYS = 30;
 const MAX_CHANGES = 500;
@@ -28,18 +31,23 @@ const SCHEMA = {
   Lists: ['id', 'name', 'owner', 'shared', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'sharedChangedAt', 'serverAt'],
   Items: ['id', 'listId', 'name', 'qty', 'note', 'category', 'checked', 'checkedAt', 'order', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'serverAt'],
   History: ['key', 'owner', 'displayName', 'category', 'lastQty', 'lastNote', 'count', 'lastUsedAt', 'updatedAt', 'deleted', 'serverAt'],
-  Prefs: ['owner', 'key', 'value', 'updatedAt', 'serverAt']
+  Prefs: ['owner', 'key', 'value', 'updatedAt', 'serverAt'],
+  // Zariadenia s povolenými notifikáciami (FCM tokeny). Klientom sa nikdy neposielajú.
+  Devices: ['token', 'owner', 'platform', 'enabled', 'createdAt', 'lastSeenAt', 'serverAt'],
+  // Fronta udalostí na notifikácie: to = príjemca, actor = autor zmeny, type = add/done/share.
+  Queue: ['to', 'actor', 'type', 'listId', 'itemId', 'at']
 };
 const KEY_OF = {
   Lists: r => r.id,
   Items: r => r.id,
   History: r => r.owner + '|' + r.key,
-  Prefs: r => r.owner + '|' + r.key
+  Prefs: r => r.owner + '|' + r.key,
+  Devices: r => r.token
 };
-const BOOL_COLS = { shared: 1, deleted: 1, checked: 1 };
-const NUM_COLS = { createdAt: 1, updatedAt: 1, sharedChangedAt: 1, serverAt: 1, checkedAt: 1, order: 1, count: 1, lastUsedAt: 1 };
+const BOOL_COLS = { shared: 1, deleted: 1, checked: 1, enabled: 1 };
+const NUM_COLS = { createdAt: 1, updatedAt: 1, sharedChangedAt: 1, serverAt: 1, checkedAt: 1, order: 1, count: 1, lastUsedAt: 1, lastSeenAt: 1 };
 const CATEGORIES = ['ovocie', 'pecivo', 'mliecne', 'maso', 'mrazene', 'trvanlive', 'napoje', 'drogeria', 'domacnost', 'ine'];
-const PREF_KEYS = { categoryOrder: 1, listOrder: 1 };
+const PREF_KEYS = { categoryOrder: 1, listOrder: 1, notify: 1, profile: 1 };
 const SHARED_OWNER = '*';
 
 /* ------------------------------------------------------------------ HTTP */
@@ -61,6 +69,9 @@ function doPost(e) {
     if (action === 'login') return json_(login_(req.credential));
     const email = authenticate_(req.token);
     if (action === 'sync') return json_(sync_(email, req));
+    if (action === 'registerDevice') return json_(registerDevice_(email, req));
+    if (action === 'unregisterDevice') return json_(unregisterDevice_(email, req));
+    if (action === 'testNotification') return json_(testNotification_(email));
     if (action === 'logout') {
       logout_(req.token);
       return json_({ ok: true });
@@ -115,6 +126,10 @@ function login_(credential) {
   if (allowedEmails_(props).indexOf(email) < 0) {
     throw fail_('not_allowed', 'Účet ' + email + ' nemá prístup k RemApp.');
   }
+
+  // Krstné meno do notifikácií („Zuzka pridala…“). Dá sa prepísať v nastaveniach (Prefs „profile“).
+  const given = str_(info.given_name || info.name || '', 40);
+  if (given && props['GNAME_' + email] !== given) store.setProperty('GNAME_' + email, given);
 
   const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   const exp = Date.now() + SESSION_DAYS * 864e5;
@@ -341,7 +356,7 @@ function sync_(email, req) {
   try {
     const now = Date.now();
     const db = loadAll_();
-    const ctx = { email: email, now: now, rejected: [], force: { lists: {}, items: {}, revoke: {} } };
+    const ctx = { email: email, now: now, rejected: [], force: { lists: {}, items: {}, revoke: {} }, events: [], checkedLists: {} };
 
     applyLists_(db, ctx, lists);
     applyItems_(db, ctx, items);
@@ -356,6 +371,8 @@ function sync_(email, req) {
       }
     });
     if (wrote) store.setProperty('LAST_WRITE_AT', String(now));
+    collectDoneEvents_(db, ctx);
+    if (ctx.events.length) enqueueEvents_(store, props, email, ctx.events, now);
 
     const delta = buildDelta_(db, email, full ? 0 : since, ctx.force);
     delta.ok = true;
@@ -391,6 +408,7 @@ function applyLists_(db, ctx, changes) {
         sharedChangedAt: 0,
         serverAt: now
       });
+      if (c.shared === true) ctx.events.push({ t: 'share', l: id });
       return;
     }
     if (!canSeeList_(ex, email)) {
@@ -414,6 +432,7 @@ function applyLists_(db, ctx, changes) {
     if (ex.owner === email && typeof c.shared === 'boolean' && c.shared !== ex.shared) {
       next.shared = c.shared;
       next.sharedChangedAt = now;
+      if (c.shared && !next.deleted) ctx.events.push({ t: 'share', l: id });
     }
     tput_(db.Lists, next);
 
@@ -470,6 +489,11 @@ function applyItems_(db, ctx, changes) {
       serverAt: now
     };
     tput_(db.Items, next);
+
+    if (list.shared && !list.deleted) {
+      if (!ex && !next.deleted) ctx.events.push({ t: 'add', l: listId, i: id });
+      if (next.checked && !next.deleted && !(ex && ex.checked)) ctx.checkedLists[listId] = true;
+    }
 
     if (!next.deleted) {
       const isNew = !ex;
@@ -575,14 +599,21 @@ function publicRow_(name, r) {
 
 /* ------------------------------------------------------------------ ÚDRŽBA */
 
-/** Spusti raz ručne z editora: vytvorí hárky a týždenný trigger na čistenie. */
+/**
+ * Spusti ručne z editora (aj po každej aktualizácii Code.gs): vytvorí chýbajúce hárky,
+ * týždenný trigger na čistenie a minútový trigger na odosielanie notifikácií.
+ */
 function setup() {
   const ss = spreadsheet_();
   Object.keys(SCHEMA).forEach(name => sheet_(ss, name));
-  const has = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'purge');
-  if (!has) ScriptApp.newTrigger('purge').timeBased().everyWeeks(1).onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(3).create();
+  const handlers = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction());
+  if (handlers.indexOf('purge') < 0) ScriptApp.newTrigger('purge').timeBased().everyWeeks(1).onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(3).create();
+  if (handlers.indexOf('flushNotifications') < 0) ScriptApp.newTrigger('flushNotifications').timeBased().everyMinutes(1).create();
   const props = PropertiesService.getScriptProperties().getProperties();
-  console.log('Hárky sú pripravené. CLIENT_ID: ' + (props.CLIENT_ID ? 'OK' : 'CHÝBA') + ', ALLOWED_EMAILS: ' + (allowedEmails_(props).join(', ') || 'CHÝBA'));
+  const raw = props.FCM_SERVICE_ACCOUNT;
+  const fcm = fcmConfig_(props) ? 'OK (' + fcmConfig_(props).project_id + ')' : (raw ? 'NEPLATNÝ JSON' : 'nenastavené – notifikácie vypnuté');
+  console.log('Hárky sú pripravené (backend v' + BACKEND_VERSION + '). CLIENT_ID: ' + (props.CLIENT_ID ? 'OK' : 'CHÝBA') +
+    ', ALLOWED_EMAILS: ' + (allowedEmails_(props).join(', ') || 'CHÝBA') + ', FCM_SERVICE_ACCOUNT: ' + fcm);
 }
 
 /** Zmaže tombstony staršie ako TOMBSTONE_DAYS a expirované sedenia. Spúšťa sa triggerom. */
@@ -609,6 +640,14 @@ function purge() {
       if (t.origLen) t.sh.getRange(2, 1, t.origLen, width).clearContent();
       if (kept.length) t.sh.getRange(2, 1, kept.length, width).setValues(kept.map(r => rowValues_(name, r)));
     });
+    // Zariadenia: vypnuté a dlho nepoužité (napr. odinštalovaná appka) preč.
+    const dev = loadTable_(spreadsheet_(), 'Devices');
+    const devKept = dev.rows.filter(d => d.enabled && now - d.lastSeenAt < DEVICE_STALE_DAYS * 864e5);
+    if (devKept.length !== dev.rows.length) {
+      const w = SCHEMA.Devices.length;
+      if (dev.origLen) dev.sh.getRange(2, 1, dev.origLen, w).clearContent();
+      if (devKept.length) dev.sh.getRange(2, 1, devKept.length, w).setValues(devKept.map(r => rowValues_('Devices', r)));
+    }
     const store = PropertiesService.getScriptProperties();
     // Klienti so starším kurzorom mohli prísť o tombstony => pri ďalšej synchronizácii dostanú všetko.
     store.setProperty('PURGED_BEFORE', String(cutoff));
@@ -631,4 +670,366 @@ function purge() {
 function revokeAllSessions() {
   const store = PropertiesService.getScriptProperties();
   Object.keys(store.getProperties()).forEach(k => { if (k.indexOf('sess_') === 0) store.deleteProperty(k); });
+}
+
+/* ------------------------------------------------------------------ NOTIFIKÁCIE */
+
+/*
+ * Push notifikácie cez Firebase Cloud Messaging (HTTP v1).
+ *
+ * 1. sync_ zapisuje udalosti zo ZDIEĽANÝCH zoznamov do hárku Queue (príjemca = druhá osoba,
+ *    nikdy autor). Zo súkromných zoznamov nevzniká nič.
+ * 2. Minútový trigger flushNotifications() zlúči udalosti podľa (príjemca, zoznam, autor, typ)
+ *    a dávku odošle, keď 60 s nepribudla nová udalosť (alebo najstaršia čaká 3 min).
+ *    Pred odoslaním overí aktuálny stav: zmazané/odškrtnuté položky vypadnú, stlmený zoznam
+ *    a vypnutý typ udalosti sa zahodia, v tichom režime sa dávka podrží do rána.
+ * 3. Odosiela sa iba dátová správa; text notifikácie skladá service worker (js/notify-text.js),
+ *    aby sa správy z jedného zoznamu dali v telefóne zlúčiť do jednej.
+ */
+
+const NOTIFY_QUIET_MS = 60 * 1000;
+const NOTIFY_MAX_WAIT_MS = 3 * 60 * 1000;
+const NOTIFY_MAX_AGE_MS = 20 * 3600 * 1000;
+const NOTIFY_QUEUE_MAX = 400;
+const DEVICE_STALE_DAYS = 60;
+const MAX_DEVICES_PER_USER = 8;
+const NOTIFY_TZ = 'Europe/Bratislava';
+const NOTIFY_DEFAULTS = { add: true, done: true, share: true, muted: [], quiet: true, quietFrom: '22:00', quietTo: '07:00' };
+const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+
+function fcmConfig_(props) {
+  const raw = props.FCM_SERVICE_ACCOUNT;
+  if (!raw) return null;
+  try {
+    const sa = JSON.parse(raw);
+    return sa && sa.client_email && sa.private_key && sa.project_id ? sa : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/* ---------- fronta */
+
+function enqueueEvents_(store, props, actor, events, now) {
+  if (!fcmConfig_(props)) return;
+  const to = allowedEmails_(props).filter(e => e !== actor);
+  if (!to.length) return;
+  const rows = [];
+  to.forEach(r => events.forEach(ev => rows.push([r, actor, ev.t, ev.l, ev.i || '', now])));
+  const sh = sheet_(spreadsheet_(), 'Queue');
+  const last = sh.getLastRow();
+  if (last - 1 + rows.length > NOTIFY_QUEUE_MAX) return; // poistka: trigger nebeží, frontu ďalej nenafukujeme
+  const range = sh.getRange(last + 1, 1, rows.length, SCHEMA.Queue.length);
+  range.setNumberFormat('@');
+  range.setValues(rows.map(r => r.map((v, i) => (i === 5 ? v : toCell_('', v)))));
+  store.setProperty('NOTIFY_PENDING', '1');
+}
+
+/** „Nákup dokončený“: autor odškrtol položku a v zozname už nič nečaká. */
+function collectDoneEvents_(db, ctx) {
+  Object.keys(ctx.checkedLists).forEach(listId => {
+    let total = 0, open = 0;
+    db.Items.rows.forEach(it => {
+      if (it.listId !== listId || it.deleted) return;
+      total++;
+      if (!it.checked) open++;
+    });
+    if (total && !open) ctx.events.push({ t: 'done', l: listId });
+  });
+}
+
+/** Spúšťa minútový trigger. Bez čakajúcich udalostí skončí po jednom čítaní Properties. */
+function flushNotifications() {
+  const store = PropertiesService.getScriptProperties();
+  if (!store.getProperty('NOTIFY_PENDING')) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    flushNotifications_(store, Date.now());
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function flushNotifications_(store, now) {
+  const props = store.getProperties();
+  const sa = fcmConfig_(props);
+  const ss = spreadsheet_();
+  const qsh = sheet_(ss, 'Queue');
+  const width = SCHEMA.Queue.length;
+  const n = qsh.getLastRow() - 1;
+  const rows = n > 0 ? qsh.getRange(2, 1, n, width).getValues() : [];
+
+  const groups = {};
+  const order = [];
+  rows.forEach(r => {
+    const e = { to: String(r[0]), a: String(r[1]), t: String(r[2]), l: String(r[3]), i: String(r[4]), at: Number(r[5]) || 0 };
+    if (!e.to || !e.l || now - e.at > NOTIFY_MAX_AGE_MS) return;
+    const k = [e.to, e.l, e.a, e.t].join('|');
+    if (!groups[k]) {
+      groups[k] = [];
+      order.push(k);
+    }
+    groups[k].push(e);
+  });
+
+  const keep = [];
+  const sends = [];
+  let db = null;
+  let devices = null;
+  if (sa) {
+    order.forEach(k => {
+      const g = groups[k];
+      const first = Math.min.apply(null, g.map(e => e.at));
+      const last = Math.max.apply(null, g.map(e => e.at));
+      if (now - last < NOTIFY_QUIET_MS && now - first < NOTIFY_MAX_WAIT_MS) {
+        Array.prototype.push.apply(keep, g);
+        return;
+      }
+      db = db || loadAll_();
+      const ev = g[0];
+      const settings = notifySettings_(db, ev.to);
+      if (!settings[ev.t] || settings.muted.indexOf(ev.l) >= 0) return;
+      if (inQuietHours_(settings, now)) {
+        Array.prototype.push.apply(keep, g); // podržať do konca tichého režimu
+        return;
+      }
+      const data = buildPayload_(db, props, ev, g);
+      if (!data) return;
+      devices = devices || loadTable_(ss, 'Devices');
+      devices.rows.forEach(d => {
+        if (d.owner === ev.to && d.enabled) sends.push({ device: d, data: data });
+      });
+    });
+  }
+
+  if (n > 0) qsh.getRange(2, 1, n, width).clearContent();
+  if (keep.length) {
+    const range = qsh.getRange(2, 1, keep.length, width);
+    range.setNumberFormat('@');
+    range.setValues(keep.map(e => [toCell_('', e.to), toCell_('', e.a), e.t, e.l, e.i, e.at]));
+  }
+  if (keep.length) store.setProperty('NOTIFY_PENDING', '1');
+  else store.deleteProperty('NOTIFY_PENDING');
+
+  if (sends.length) {
+    deliver_(sa, sends, devices, now);
+    saveTable_(devices);
+  }
+}
+
+function notifySettings_(db, email) {
+  const out = JSON.parse(JSON.stringify(NOTIFY_DEFAULTS));
+  const row = tget_(db.Prefs, email + '|notify');
+  if (row) {
+    try {
+      const v = JSON.parse(row.value);
+      ['add', 'done', 'share', 'quiet'].forEach(k => { if (typeof v[k] === 'boolean') out[k] = v[k]; });
+      if (Array.isArray(v.muted)) out.muted = v.muted.map(String);
+      if (/^\d\d:\d\d$/.test(v.quietFrom)) out.quietFrom = v.quietFrom;
+      if (/^\d\d:\d\d$/.test(v.quietTo)) out.quietTo = v.quietTo;
+    } catch (_) { /* poškodené nastavenie = predvolené */ }
+  }
+  return out;
+}
+
+function inQuietHours_(s, now) {
+  if (!s.quiet || s.quietFrom === s.quietTo) return false;
+  const hm = Utilities.formatDate(new Date(now), NOTIFY_TZ, 'HH:mm');
+  return s.quietFrom < s.quietTo ? (hm >= s.quietFrom && hm < s.quietTo) : (hm >= s.quietFrom || hm < s.quietTo);
+}
+
+function profile_(db, props, email) {
+  const out = { name: props['GNAME_' + email] || email.split('@')[0], gender: '' };
+  const row = tget_(db.Prefs, email + '|profile');
+  if (row) {
+    try {
+      const v = JSON.parse(row.value);
+      if (v.name && String(v.name).trim()) out.name = str_(v.name, 30);
+      if (v.gender === 'm' || v.gender === 'f') out.gender = v.gender;
+    } catch (_) { /* predvolené */ }
+  }
+  return out;
+}
+
+/** Overí aktuálny stav a zloží dáta notifikácie. null = nie je čo oznamovať. */
+function buildPayload_(db, props, ev, group) {
+  const list = tget_(db.Lists, ev.l);
+  if (!list || list.deleted || !list.shared || !canSeeList_(list, ev.to)) return null;
+  const who = profile_(db, props, ev.a);
+  const data = { type: ev.t, listId: list.id, listName: list.name, actor: who.name, gender: who.gender, count: '0', names: '[]', at: String(Date.now()) };
+  if (ev.t === 'add') {
+    const seen = {};
+    const items = [];
+    group.forEach(e => {
+      if (seen[e.i]) return;
+      seen[e.i] = true;
+      const it = tget_(db.Items, e.i);
+      if (it && it.listId === list.id && !it.deleted && !it.checked) items.push(it);
+    });
+    if (!items.length) return null;
+    data.count = String(items.length);
+    data.names = JSON.stringify(items.slice(0, 5).map(it => it.name));
+  } else if (ev.t === 'done') {
+    let total = 0, open = 0;
+    db.Items.rows.forEach(it => {
+      if (it.listId !== list.id || it.deleted) return;
+      total++;
+      if (!it.checked) open++;
+    });
+    if (!total || open) return null;
+    data.count = String(total);
+  } else if (ev.t !== 'share') {
+    return null;
+  }
+  return data;
+}
+
+/* ---------- FCM */
+
+function b64url_(bytesOrText) {
+  return Utilities.base64EncodeWebSafe(bytesOrText).replace(/=+$/, '');
+}
+
+/** OAuth token pre FCM zo service accountu (JWT RS256), nacachovaný na 50 minút. */
+function fcmAccessToken_(sa) {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get('fcm_at');
+  if (cached) return cached;
+  const iat = Math.floor(Date.now() / 1000);
+  const enc = o => b64url_(Utilities.newBlob(JSON.stringify(o)).getBytes());
+  const input = enc({ alg: 'RS256', typ: 'JWT' }) + '.' + enc({
+    iss: sa.client_email, scope: FCM_SCOPE, aud: 'https://oauth2.googleapis.com/token', iat: iat, exp: iat + 3600
+  });
+  const sig = b64url_(Utilities.computeRsaSha256Signature(input, sa.private_key));
+  const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', {
+    method: 'post',
+    payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: input + '.' + sig },
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) {
+    throw fail_('fcm_auth', 'Firebase odmietol service account (' + res.getResponseCode() + '). Skontroluj FCM_SERVICE_ACCOUNT.');
+  }
+  const token = JSON.parse(res.getContentText()).access_token;
+  cache.put('fcm_at', token, 3000);
+  return token;
+}
+
+/** Odošle správy a zneplatnené tokeny (odinštalovaná appka, zrušené povolenie) vypne. */
+function deliver_(sa, sends, devices, now) {
+  const token = fcmAccessToken_(sa);
+  const url = 'https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(sa.project_id) + '/messages:send';
+  const res = UrlFetchApp.fetchAll(sends.map(s => ({
+    url: url,
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + token },
+    muteHttpExceptions: true,
+    payload: JSON.stringify({
+      message: {
+        token: s.device.token,
+        data: s.data,
+        webpush: { headers: { TTL: '43200', Urgency: 'high', Topic: String(s.data.listId || 'remapp').replace(/[^A-Za-z0-9]/g, '').slice(0, 32) } }
+      }
+    })
+  })));
+  const stat = { sent: 0, failed: 0, removed: 0, error: '' };
+  res.forEach((r, i) => {
+    const code = r.getResponseCode();
+    if (code === 200) {
+      stat.sent++;
+      return;
+    }
+    const body = r.getContentText();
+    stat.failed++;
+    stat.error = stat.error || ('FCM ' + code + ': ' + body.slice(0, 160));
+    if (code === 401) CacheService.getScriptCache().remove('fcm_at');
+    const dead = code === 404 || /UNREGISTERED/.test(body) || (code === 400 && /registration token/i.test(body));
+    if (dead) {
+      stat.removed++;
+      const d = sends[i].device;
+      if (d.enabled) tput_(devices, Object.assign({}, d, { enabled: false, serverAt: now }));
+      d.enabled = false;
+    }
+  });
+  if (stat.failed) console.warn('Notifikácie: ' + JSON.stringify(stat));
+  return stat;
+}
+
+/* ---------- API pre zariadenia */
+
+function cleanFcmToken_(v) {
+  const s = String(v || '');
+  if (!/^[A-Za-z0-9_:\-]{20,600}$/.test(s)) throw fail_('bad_request', 'Neplatný token zariadenia.');
+  return s;
+}
+
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(LOCK_WAIT_MS)) throw fail_('busy', 'Server je práve zaneprázdnený. Skúsim to znova.');
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function registerDevice_(email, req) {
+  const token = cleanFcmToken_(req.fcmToken);
+  const platform = str_(req.platform, 40);
+  const props = PropertiesService.getScriptProperties().getProperties();
+  if (!fcmConfig_(props)) throw fail_('not_configured', 'Na serveri chýba FCM_SERVICE_ACCOUNT (README, krok 7).');
+  return withLock_(() => {
+    const now = Date.now();
+    const t = loadTable_(spreadsheet_(), 'Devices');
+    const ex = tget_(t, token);
+    // Token patrí vždy tomu, kto je na zariadení práve prihlásený.
+    tput_(t, {
+      token: token, owner: email, platform: platform, enabled: true,
+      createdAt: ex && ex.owner === email ? ex.createdAt : now, lastSeenAt: now, serverAt: now
+    });
+    const mine = t.rows.filter(d => d.owner === email && d.enabled).sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+    mine.slice(MAX_DEVICES_PER_USER).forEach(d => tput_(t, Object.assign({}, d, { enabled: false, serverAt: now })));
+    saveTable_(t);
+    return { ok: true };
+  });
+}
+
+function unregisterDevice_(email, req) {
+  const token = cleanFcmToken_(req.fcmToken);
+  return withLock_(() => {
+    const t = loadTable_(spreadsheet_(), 'Devices');
+    const ex = tget_(t, token);
+    if (ex && ex.owner === email && ex.enabled) {
+      tput_(t, Object.assign({}, ex, { enabled: false, serverAt: Date.now() }));
+      saveTable_(t);
+    }
+    return { ok: true };
+  });
+}
+
+/** Skúšobná notifikácia na všetky zariadenia prihláseného používateľa. */
+function testNotification_(email) {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  const sa = fcmConfig_(props);
+  if (!sa) throw fail_('not_configured', 'Na serveri chýba FCM_SERVICE_ACCOUNT (README, krok 7).');
+  return withLock_(() => {
+    const now = Date.now();
+    const t = loadTable_(spreadsheet_(), 'Devices');
+    const sends = t.rows.filter(d => d.owner === email && d.enabled).map(d => ({
+      device: d,
+      data: { type: 'test', listId: '', listName: 'RemApp', actor: '', gender: '', count: '0', names: '[]', at: String(now) }
+    }));
+    if (!sends.length) throw fail_('no_devices', 'Žiadne zariadenie nemá zapnuté upozornenia.');
+    const stat = deliver_(sa, sends, t, now);
+    saveTable_(t);
+    if (!stat.sent) throw fail_('push_failed', 'Upozornenie sa nepodarilo odoslať. ' + stat.error);
+    return { ok: true, sent: stat.sent, failed: stat.failed };
+  });
+}
+
+/** Ručný test z editora: sendTestNotification('ja@gmail.com'). */
+function sendTestNotification(email) {
+  const r = testNotification_(String(email || '').toLowerCase());
+  console.log('Odoslané: ' + r.sent + ', zlyhalo: ' + r.failed);
 }

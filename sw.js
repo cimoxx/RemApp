@@ -2,7 +2,8 @@
 // App shell (HTML, CSS, JS, ikony) = cache-first, verzia cache sa odvodzuje od APP_VERSION.
 // Dáta idú cez POST na Apps Script (SW ich nekešuje – offline režim rieši IndexedDB + outbox).
 // Ostatné GET požiadavky mimo app shellu = network-first s návratom ku cache.
-importScripts('./js/version.js');
+// Push notifikácie: dátové správy z Firebase Cloud Messaging, text skladá js/notify-text.js.
+importScripts('./js/version.js', './js/notify-text.js');
 
 const SHELL_CACHE = `remapp-shell-v${self.APP_VERSION}`;
 const RUNTIME_CACHE = 'remapp-runtime-v1';
@@ -15,6 +16,8 @@ const SHELL = [
   './js/version.js',
   './js/config.js',
   './js/changelog.js',
+  './js/notify-text.js',
+  './js/push.js',
   './js/util.js',
   './js/categories.js',
   './js/history.js',
@@ -32,7 +35,8 @@ const SHELL = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './icons/badge-96.png'
 ];
 
 self.addEventListener('install', event => {
@@ -96,4 +100,78 @@ self.addEventListener('fetch', event => {
   } else {
     event.respondWith(networkFirst(request));
   }
+});
+
+/* ------------------------------------------------------------ PUSH NOTIFIKÁCIE */
+
+// Safari (iPhone, Mac) zruší odber, ak push neukáže notifikáciu – tam ju zobrazíme vždy.
+const UA = self.navigator.userAgent || '';
+const MUST_SHOW = /iPhone|iPad|iPod/.test(UA) || (/Safari\//.test(UA) && !/Chrome|Chromium|Edg\/|OPR\/|Firefox/.test(UA));
+
+const tagFor = d => (d.listId ? 'list-' + d.listId : 'remapp-' + d.type);
+
+async function updateBadge() {
+  if (!self.navigator.setAppBadge) return;
+  const ns = await self.registration.getNotifications();
+  const n = ns.reduce((sum, x) => sum + (x.data && x.data.type === 'add' ? Number(x.data.count) || 1 : x.data && x.data.type === 'test' ? 0 : 1), 0);
+  try {
+    if (n) await self.navigator.setAppBadge(n);
+    else await self.navigator.clearAppBadge();
+  } catch (_) { /* odznaky nie sú podporované */ }
+}
+
+async function handlePush(d) {
+  if (!d || !d.type) return;
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const visible = windows.filter(c => c.visibilityState === 'visible');
+  // Otvorená appka: synchronizuje sa a ukáže toast namiesto systémovej notifikácie.
+  visible.forEach(c => c.postMessage({ type: 'remapp-push', data: d }));
+  if (visible.length && d.type !== 'test' && !MUST_SHOW) return;
+
+  const tag = tagFor(d);
+  const prev = (await self.registration.getNotifications({ tag }))[0];
+  const data = self.RemNotify.merge(prev && prev.data, d);
+  const { title, body } = self.RemNotify.build(data);
+  await self.registration.showNotification(title, {
+    body,
+    tag,
+    renotify: true,
+    icon: './icons/icon-192.png',
+    badge: './icons/badge-96.png',
+    lang: 'sk',
+    timestamp: Number(d.at) || Date.now(),
+    data
+  });
+  await updateBadge();
+}
+
+self.addEventListener('push', event => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (_) { /* neplatná správa */ }
+  // FCM posiela { data: {...}, from, fcmMessageId }; pre istotu berieme aj holé dáta.
+  const d = payload && payload.data && typeof payload.data === 'object' ? payload.data : payload;
+  event.waitUntil(handlePush(d));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const d = event.notification.data || {};
+  const url = new URL('./' + (d.listId ? '#/list/' + d.listId : ''), self.registration.scope).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = windows.find(c => c.url.startsWith(self.registration.scope));
+    if (win) {
+      await win.focus();
+      win.postMessage({ type: 'remapp-open', listId: d.listId || '' });
+    } else {
+      await self.clients.openWindow(url);
+    }
+    await updateBadge();
+  })());
+});
+
+self.addEventListener('notificationclose', event => {
+  event.waitUntil(updateBadge());
 });

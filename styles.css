@@ -649,6 +649,19 @@ html.locked .app { visibility: hidden; }
 
 /* ------------------------------------------------------------ SETTINGS */
 
+.notify-block { display: grid; gap: 10px; }
+.notify-block[hidden] { display: none; }
+.sub-title { margin: 6px 0 0; font-size: 14px; font-weight: 800; }
+.chip-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-wrap .chip { flex-shrink: 1; max-width: 100%; }
+.chip-wrap .chip span { overflow: hidden; text-overflow: ellipsis; }
+.chip .icon { width: 16px; height: 16px; }
+.btn:disabled, .switch:disabled { opacity: 0.45; cursor: default; }
+.time-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.time-row[hidden] { display: none; }
+.info-row.info-warn { background: var(--gold-soft); }
+.info-row.info-warn .icon { color: var(--gold); }
+
 .settings { display: grid; gap: 12px; align-content: start; }
 .card {
   background: var(--bg-card);

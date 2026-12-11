@@ -1,6 +1,7 @@
-// Nastavenia: účet, synchronizácia, poradie oddelení, história položiek, verzia a changelog.
+// Nastavenia: účet, upozornenia, synchronizácia, poradie oddelení, história položiek, verzia a changelog.
 import * as store from '../store.js';
 import * as sync from '../sync.js';
+import * as push from '../push.js';
 import { categoryOf, DEFAULT_ORDER } from '../categories.js';
 import { CHANGELOG } from '../changelog.js';
 import { icon, toast, confirmDialog } from '../ui.js';
@@ -35,6 +36,32 @@ export function mountSettings(root, ctx) {
           </div>
         </div>
         <button type="button" class="btn btn-ghost btn-block" data-act="logout">${icon('logout')}<span>Odhlásiť sa</span></button>
+      </section>
+
+      <section class="card" id="notify-card">
+        <h2 class="card-title">Upozornenia</h2>
+        <div id="notify-device" class="notify-block"></div>
+        <div id="notify-body" class="notify-block">
+          <div id="notify-prefs" class="notify-block"></div>
+          <div class="notify-block">
+            <h3 class="sub-title">Zdieľané zoznamy</h3>
+            <p class="card-help">Ťuknutím zoznam stlmíš. Stlmený zoznam ti upozornenia neposiela.</p>
+            <div class="chip-wrap" id="notify-lists"></div>
+          </div>
+          <div class="notify-block">
+            <h3 class="sub-title">Ako ťa uvidí partner</h3>
+            <label class="field">
+              <span class="field-label">Meno v upozorneniach</span>
+              <input class="input" type="text" id="profile-name" maxlength="30" autocomplete="nickname" placeholder="${escapeHtml((ctx.session.name || '').split(' ')[0] || 'Meno')}">
+            </label>
+            <div class="field">
+              <span class="field-label" id="gender-label">Tvar v texte</span>
+              <div class="chip-wrap" role="radiogroup" aria-labelledby="gender-label" id="profile-gender"></div>
+            </div>
+            <p class="card-help" id="profile-preview"></p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-block" data-act="push-test" id="push-test">${icon('bell')}<span>Poslať skúšobné upozornenie</span></button>
+        </div>
       </section>
 
       <section class="card">
@@ -121,6 +148,144 @@ export function mountSettings(root, ctx) {
     toast(`Odstránené z histórie: ${h ? h.displayName : 'položka'}`);
   });
 
+  /* ---------------------------------------------------------- UPOZORNENIA */
+
+  const email = ctx.session.email;
+  let pushBusy = false;
+  const notifyPrefs = () => ({ ...push.NOTIFY_DEFAULTS, ...(store.getPref('notify', {}) || {}) });
+  const setNotify = patch => store.setPref('notify', { ...notifyPrefs(), ...patch });
+  const profile = () => ({ name: '', gender: '', ...(store.getPref('profile', {}) || {}) });
+  const GENDERS = [['m', 'pridal'], ['f', 'pridala'], ['', 'neuvádzať']];
+
+  const DEVICE_INFO = {
+    unconfigured: ['info', 'Upozornenia ešte nie sú nastavené. Postup je v README (krok 7).'],
+    'needs-install': ['info', 'Na iPhone chodia upozornenia iba do appky na ploche: v Safari ťukni na Zdieľať → Pridať na plochu, otvor RemApp z plochy a zapni ich tu.'],
+    unsupported: ['alert', 'Tento prehliadač push upozornenia nepodporuje. Skús Chrome alebo appku pridanú na plochu.'],
+    denied: ['alert', 'Upozornenia sú pre RemApp zablokované. Povoľ ich v nastaveniach stránky (ikonka vedľa adresy) alebo v nastaveniach telefónu a vráť sa sem.']
+  };
+
+  function toggleRow(key, label, help, checked, extra = '') {
+    return `<label class="toggle-row">
+        <span class="toggle-text">
+          <span class="toggle-label">${label}</span>
+          ${help ? `<span class="toggle-help">${help}</span>` : ''}
+        </span>
+        <input type="checkbox" class="switch" data-${key} ${checked ? 'checked' : ''} ${extra}>
+      </label>`;
+  }
+
+  function renderDevice() {
+    const s = push.support();
+    const on = push.isEnabledHere(email);
+    const el = $('#notify-device');
+    const info = DEVICE_INFO[s];
+    el.innerHTML = (s === 'ok' || (s === 'denied' && on)
+      ? toggleRow('device', 'Upozornenia na tomto zariadení',
+        on ? 'Zapnuté. Dáme ti vedieť, keď partner niečo zmení v zdieľanom zozname.' : 'Dostaneš upozornenie, keď partner niečo pridá do zdieľaného zoznamu.',
+        on, pushBusy ? 'disabled' : '')
+      : '') + (info ? `<div class="info-row${info[0] === 'alert' ? ' info-warn' : ''}">${icon(info[0])}<span>${escapeHtml(info[1])}</span></div>` : '');
+    $('#notify-body').hidden = s === 'unconfigured';
+    $('#push-test').disabled = !on || pushBusy;
+  }
+
+  function renderNotify() {
+    const card = $('#notify-card');
+    // Nerušiť práve písané pole (meno, čas) prekreslením po synchronizácii.
+    const typing = card.contains(document.activeElement) && /^(INPUT)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox';
+    renderDevice();
+    const n = notifyPrefs();
+    if (!typing) {
+      $('#notify-prefs').innerHTML = `
+        ${toggleRow('ev="add"', 'Pridané položky', 'Jedno zhrnutie, keď partner dopíše zoznam (nie za každú položku).', n.add)}
+        ${toggleRow('ev="done"', 'Dokončený nákup', 'Keď partner odškrtne poslednú položku v zozname.', n.done)}
+        ${toggleRow('ev="share"', 'Nový zdieľaný zoznam', 'Keď s tebou partner začne zdieľať zoznam.', n.share)}
+        ${toggleRow('ev="quiet"', 'Tichý režim v noci', 'Upozornenia z tohto času prídu ráno v jednom zhrnutí.', n.quiet)}
+        <div class="time-row" ${n.quiet ? '' : 'hidden'}>
+          <label class="field"><span class="field-label">Od</span><input class="input" type="time" data-quiet="quietFrom" value="${escapeHtml(n.quietFrom)}"></label>
+          <label class="field"><span class="field-label">Do</span><input class="input" type="time" data-quiet="quietTo" value="${escapeHtml(n.quietTo)}"></label>
+        </div>`;
+      const p = profile();
+      const nameInput = $('#profile-name');
+      if (document.activeElement !== nameInput) nameInput.value = p.name || '';
+    }
+    const shared = store.sortedLists().filter(l => l.shared);
+    $('#notify-lists').innerHTML = shared.length
+      ? shared.map(l => {
+        const muted = n.muted.includes(l.id);
+        return `<button type="button" class="chip chip-sm ${muted ? '' : 'is-on'}" data-mute="${escapeHtml(l.id)}" aria-pressed="${!muted}">
+            ${icon(muted ? 'bell-off' : 'bell')}<span>${escapeHtml(l.name)}</span></button>`;
+      }).join('')
+      : '<span class="chips-hint">Zatiaľ nemáš žiadny zdieľaný zoznam.</span>';
+    const p = profile();
+    $('#profile-gender').innerHTML = GENDERS.map(([k, label]) =>
+      `<button type="button" class="chip chip-sm ${p.gender === k ? 'is-on' : ''}" role="radio" aria-checked="${p.gender === k}" data-gender="${k}">${label}</button>`).join('');
+    const who = p.name || $('#profile-name').placeholder;
+    const demo = self.RemNotify.build({ type: 'add', actor: who, gender: p.gender, count: '3', names: JSON.stringify(['mlieko', 'chlieb', 'vajcia']) });
+    $('#profile-preview').textContent = `Partner uvidí: „${demo.body}“`;
+  }
+
+  $('#notify-card').addEventListener('change', async e => {
+    const t = e.target;
+    if (t.matches('[data-device]')) {
+      pushBusy = true;
+      renderDevice();
+      try {
+        if (t.checked) {
+          await push.enable(email);
+          toast('Upozornenia sú zapnuté.', { type: 'success' });
+        } else {
+          await push.disable();
+          toast('Upozornenia na tomto zariadení sú vypnuté.');
+        }
+      } catch (err) {
+        toast(err.message || 'Upozornenia sa nepodarilo zapnúť.', { type: 'error' });
+      } finally {
+        pushBusy = false;
+        renderNotify();
+      }
+    } else if (t.matches('[data-ev]')) {
+      setNotify({ [t.dataset.ev]: t.checked });
+    } else if (t.matches('[data-quiet]') && /^\d\d:\d\d$/.test(t.value)) {
+      setNotify({ [t.dataset.quiet]: t.value });
+    } else if (t.id === 'profile-name') {
+      store.setPref('profile', { ...profile(), name: t.value.trim().slice(0, 30) });
+    }
+  });
+  $('#notify-card').addEventListener('click', async e => {
+    const mute = e.target.closest('[data-mute]');
+    if (mute) {
+      const n = notifyPrefs();
+      const id = mute.dataset.mute;
+      const muted = n.muted.includes(id) ? n.muted.filter(x => x !== id) : [...n.muted, id];
+      setNotify({ muted });
+      return;
+    }
+    const g = e.target.closest('[data-gender]');
+    if (g) {
+      store.setPref('profile', { ...profile(), gender: g.dataset.gender });
+      return;
+    }
+    if (e.target.closest('[data-act=push-test]')) {
+      const b = $('#push-test');
+      b.disabled = true;
+      try {
+        await push.sendTest();
+        toast('Skúšobné upozornenie je na ceste.', { type: 'success' });
+      } catch (err) {
+        toast(err.message || 'Odoslanie zlyhalo.', { type: 'error' });
+      } finally {
+        renderDevice();
+      }
+    }
+  });
+  $('#profile-name').addEventListener('input', () => {
+    const p = profile();
+    const demo = self.RemNotify.build({ type: 'add', actor: $('#profile-name').value.trim() || $('#profile-name').placeholder, gender: p.gender, count: '3', names: JSON.stringify(['mlieko', 'chlieb', 'vajcia']) });
+    $('#profile-preview').textContent = `Partner uvidí: „${demo.body}“`;
+  });
+  const onFocusBack = () => document.visibilityState === 'visible' && renderNotify();
+  document.addEventListener('visibilitychange', onFocusBack);
+
   function renderSync(s = sync.getStatus()) {
     const el = $('#sync-info');
     if (!el) return;
@@ -164,6 +329,7 @@ export function mountSettings(root, ctx) {
 
   const offStatus = sync.onStatus(renderSync);
   const update = () => {
+    renderNotify();
     renderOrder();
     renderHistory();
   };
@@ -172,6 +338,7 @@ export function mountSettings(root, ctx) {
     update,
     destroy() {
       offStatus();
+      document.removeEventListener('visibilitychange', onFocusBack);
     }
   };
 }

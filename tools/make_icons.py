@@ -50,8 +50,35 @@ def draw(size, maskable=False, rounded=True):
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=white)
     return img.resize((size, size), Image.LANCZOS)
 
+def draw_badge(size):
+    # Monochromatická ikonka do stavového riadku Androidu: biely košík, odškrtnutie vyrezané.
+    W = 512 * S
+    m = Image.new('L', (W, W), 0)
+    d = ImageDraw.Draw(m)
+    k, off = 1.0, 0
+    P = lambda x, y: ((off + x * k) * S, (off + y * k) * S)
+    lw = int(40 * S)
+    d.line([P(40, 110), P(110, 110), P(150, 175)], fill=255, width=lw, joint='curve')
+    r = lw / 2
+    cx, cy = P(40, 110)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
+    d.rounded_rectangle([P(135, 160), P(480, 360)], radius=int(44 * S), fill=255)
+    d.line([P(240, 262), P(290, 310), P(380, 212)], fill=0, width=int(36 * S), joint='curve')
+    for x, y in [(240, 262), (380, 212)]:
+        r2 = 18 * S
+        cx, cy = P(x, y)
+        d.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], fill=0)
+    for x in (205, 410):
+        r2 = 36 * S
+        cx, cy = P(x, 430)
+        d.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], fill=255)
+    img = Image.new('RGBA', (W, W), (255, 255, 255, 0))
+    img.putalpha(m)
+    return img.resize((size, size), Image.LANCZOS)
+
 draw(192).save(f'{out}/icon-192.png')
 draw(512).save(f'{out}/icon-512.png')
 draw(512, maskable=True).save(f'{out}/icon-maskable-512.png')
 draw(180, rounded=False).convert('RGB').save(f'{out}/apple-touch-icon.png')
+draw_badge(96).save(f'{out}/badge-96.png')
 print('ok')

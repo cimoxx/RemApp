@@ -1,10 +1,12 @@
 // RemApp – vstupný bod: prihlásenie, router, synchronizácia, service worker.
 import './js/version.js';
+import './js/notify-text.js';
 import { isConfigured } from './js/config.js';
 import * as db from './js/db.js';
 import * as store from './js/store.js';
 import * as sync from './js/sync.js';
 import * as auth from './js/auth.js';
+import * as push from './js/push.js';
 import { closeAllSheets, toast } from './js/ui.js';
 import { mountHome } from './js/views/home.js';
 import { mountList } from './js/views/list.js';
@@ -91,6 +93,7 @@ function route() {
   if (m && store.getList(m[1])) {
     currentRoute = 'list';
     current = mountList(viewEl, ctx, m[1]);
+    push.clearForList(m[1]);
   } else if (hash === '#/settings') {
     currentRoute = 'settings';
     current = mountSettings(viewEl, ctx);
@@ -142,10 +145,12 @@ async function startApp(s) {
   if (!navStack.length) navStack.push(location.hash || '#/');
   route();
   sync.start({ onAuthError: err => showAuth(err.message) });
+  push.refresh(s.email).catch(() => {});
 }
 
 async function logout() {
   sync.stop();
+  await push.disable().catch(() => {});
   await auth.signOut();
   await db.clearAll();
   store.reset();
@@ -157,10 +162,44 @@ async function logout() {
   showAuth('Odhlásenie prebehlo. Údaje z tohto zariadenia sú vymazané.');
 }
 
+/* ------------------------------------------------------------ PUSH NOTIFIKÁCIE */
+
+function currentListId() {
+  const m = (location.hash || '').match(/^#\/list\/([A-Za-z0-9-]+)$/);
+  return m ? m[1] : '';
+}
+
+function onWorkerMessage(e) {
+  const msg = e.data || {};
+  if (!session) return;
+  if (msg.type === 'remapp-open') {
+    // Ťuknutie na notifikáciu, keď je appka už otvorená.
+    if (msg.listId && msg.listId !== currentListId()) navigate(`#/list/${msg.listId}`);
+    sync.syncNow();
+  } else if (msg.type === 'remapp-push' && msg.data) {
+    // Appka je otvorená: namiesto systémovej notifikácie toast + okamžitá synchronizácia.
+    sync.syncNow();
+    const d = msg.data;
+    if (d.type === 'test') return;
+    const here = d.listId && d.listId === currentListId();
+    const { body } = self.RemNotify.build(d);
+    toast(here ? body : `${d.listName}: ${body}`, here || !d.listId ? {} : {
+      action: { label: 'Otvoriť', fn: () => navigate(`#/list/${d.listId}`) },
+      duration: 6000
+    });
+    if (here) push.clearForList(d.listId);
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && session && currentRoute === 'list') push.clearForList(currentListId());
+});
+
 /* ------------------------------------------------------------ SERVICE WORKER */
 
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('message', onWorkerMessage);
   let reloading = false;
   let updateRequested = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {

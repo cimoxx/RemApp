@@ -25,8 +25,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const SITE = fs.mkdtempSync(path.join(os.tmpdir(), 'remapp-site-'));
 fs.cpSync(ROOT, SITE, { recursive: true, filter: src => !/[\\/](\.git|tests|tools)([\\/]|$)/.test(src.slice(ROOT.length)) });
 fs.writeFileSync(path.join(SITE, 'js/config.js'), fs.readFileSync(path.join(ROOT, 'js/config.js'), 'utf8')
-  .replace('PASTE_APPS_SCRIPT_WEB_APP_URL', API_URL)
-  .replace('PASTE_CLIENT_ID.apps.googleusercontent.com', 'e2e-client.apps.googleusercontent.com'));
+  .replace(/export const API_URL = .*;/, `export const API_URL = '${API_URL}';`)
+  .replace(/export const GOOGLE_CLIENT_ID = .*;/, "export const GOOGLE_CLIENT_ID = 'e2e-client.apps.googleusercontent.com';"));
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const server = http.createServer((req, res) => {

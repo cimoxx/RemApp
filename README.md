@@ -169,6 +169,48 @@ Zmeny platia hneď, bez nového nasadenia. Odobratý email stratí prístup pri 
 
 Súbor `.nojekyll` v koreni vypína spracovanie cez Jekyll, takže GitHub Pages servíruje súbory tak, ako sú.
 
+### 6. Aktualizácia na v1.1 (backend s notifikáciami)
+
+Po každej zmene `Code.gs`: skopíruj nový súbor do Apps Scriptu, ulož, **spusti `setup()`** (vytvorí nové hárky `Devices`, `Queue` a minútový trigger `flushNotifications`) a nasaď **Deploy → Manage deployments → ✏️ → New version**.
+
+### 7. Push notifikácie (Firebase Cloud Messaging)
+
+Bez tohto kroku appka funguje normálne, len neposiela upozornenia.
+
+**A. Firebase projekt** (použi existujúci Google Cloud projekt RemApp):
+1. Otvor [console.firebase.google.com](https://console.firebase.google.com) → **Create a project / Add project**. V kroku s názvom vyber z ponuky **existujúci Google Cloud projekt RemApp**, nie nový. Google Analytics môžeš vypnúť.
+2. Na úvodnej stránke projektu klikni na ikonu **Web `</>`**, pomenuj appku `RemApp web` (Firebase Hosting nezaškrtávaj) → **Register app**. Zobrazí sa `firebaseConfig`, ten si skopíruj.
+3. ⚙️ **Project settings → Cloud Messaging → Web configuration → Web Push certificates → Generate key pair.** Skopíruj kľúč (začína `B…`).
+4. ⚙️ **Project settings → Service accounts → Generate new private key → Generate key.** Stiahne sa JSON súbor. **Je tajný**, nedávaj ho na GitHub.
+5. Over, že v Google Cloud Console je zapnuté **Firebase Cloud Messaging API (V1)** (APIs & Services → Library). Firebase ho zvyčajne zapne sám.
+
+**B. Apps Script:**
+1. **Project Settings → Script Properties → Add script property:** `FCM_SERVICE_ACCOUNT` = **celý obsah** stiahnutého JSON súboru (od `{` po `}`).
+2. Spusti `setup()`. V logu musí byť `FCM_SERVICE_ACCOUNT: OK (názov-projektu)`. Pri prvom spustení potvrď nové oprávnenie (triggery).
+3. Ak si ešte nenasadil novú verziu web appu (krok 6), urob to teraz.
+
+**C. Appka** – v [`js/config.js`](js/config.js) nastav (hodnoty z krokov A2 a A3, nie sú tajné):
+```js
+export const FIREBASE_CONFIG = {
+  apiKey: 'AIza…',
+  authDomain: 'remapp-….firebaseapp.com',
+  projectId: 'remapp-…',
+  messagingSenderId: '…',
+  appId: '1:…:web:…'
+};
+export const FIREBASE_VAPID_KEY = 'B…';
+```
+Commitni a pushni. V appke potom: **Nastavenia → Upozornenia → Upozornenia na tomto zariadení** (každý na svojom telefóne) a **Poslať skúšobné upozornenie**.
+
+**Ako to funguje:**
+- Upozornenia chodia **iba zo zdieľaných zoznamov** a **iba druhej osobe**, nie autorovi zmeny. Zo súkromných zoznamov nevznikne ani záznam vo fronte.
+- Pridané položky sa **zlučujú**: server pošle dávku, keď 60 s nepribudla žiadna udalosť (najneskôr po 3 min). Položky, ktoré medzitým zmizli alebo sú odškrtnuté, vypadnú. V telefóne sa správy z jedného zoznamu ešte zlúčia do jednej notifikácie.
+- Ďalej: **dokončený nákup** (odškrtnutá posledná položka) a **nový zdieľaný zoznam**. Každý si v nastaveniach vypne typy, stlmí zoznamy a nastaví **tichý režim** (predvolene 22:00–7:00). Notifikácie z noci prídu ráno v jednom zhrnutí.
+- Ťuknutie otvorí daný zoznam. V otvorenej appke sa namiesto notifikácie ukáže toast a zoznam sa hneď synchronizuje. Na ikone appky je odznak s počtom nových položiek.
+- **iPhone:** web push funguje iba v appke pridanej na plochu (iOS 16.4+). Appka to sama vysvetlí.
+- Tokeny zariadení sú v hárku `Devices` a klientom sa nikdy neposielajú. Neplatné tokeny (odinštalovaná appka) server vypne sám a `purge` ich zmaže. Pri odhlásení sa zariadenie odregistruje.
+- Ručný test z editora: `sendTestNotification('tvoj@gmail.com')`.
+
 ---
 
 ## Inštalácia na telefón
@@ -188,7 +230,7 @@ python3 -m http.server 8080
 
 **Testy** (Node 20+, žiadne závislosti):
 ```bash
-node --test tests/*.test.mjs          # backend (Code.gs v simulácii) + klientske moduly
+node --test tests/*.test.mjs          # backend (Code.gs v simulácii), notifikácie, klientske moduly
 node tests/e2e/two-users.mjs out/     # voliteľné: 2 používatelia v Chromiu (vyžaduje Playwright)
 ```
 - `tests/server.test.mjs` spúšťa skutočný `Code.gs` nad simulovaným Sheets, Properties a tokeninfo. Overuje prihlásenie, allowlist, súkromie (aj v **surovej odpovedi API**), LWW, tombstony, čistenie, históriu a ochranu proti vzorcom.
@@ -255,5 +297,6 @@ Zariadenie **A** = ty (vlastník), zariadenie **B** = partner. Obaja máte email
 - **Server je jediný arbiter:** vlastníka nastavuje server, `shared` mení iba vlastník, zápisy do cudzieho súkromného zoznamu server odmietne. Hodiny klienta v budúcnosti orezáva (najviac +60 s), takže sa nedá podvádzať pri LWW.
 - **Vzorce:** text, ktorý začína `=`, `+`, `-` alebo `@`, sa uloží ako text, nie ako vzorec. Bunky sú formátované ako text, takže „1,5“ ostane „1,5“.
 - **XSS:** všetok obsah od používateľov sa pred vložením do HTML escapuje. Content Security Policy povoľuje skripty iba z vlastnej domény a z Google Identity Services.
+- **Notifikácie:** kľúč service accountu je iba v Script Properties (vidí ho len vlastník skriptu). Do Firebase ide názov zoznamu, krstné meno a názvy pridaných položiek, iba zo zdieľaných zoznamov. Minútový trigger pri prázdnej fronte prečíta len jednu Script Property.
 - **Kvóty Apps Script:** UrlFetch (`tokeninfo`) sa volá iba pri prihlásení. Polling bez zmien ide „rýchlou cestou“: server prečíta iba Script Properties, nie hárky. Pri bežnom používaní dvoch ľudí sú kvóty ďaleko.
 - **Z Flow sa neprenieslo:** endpoint bez autentifikácie (GET bez tokenu nevracia nič, ani verziu), externé ikony a manifest bez maskable ikony a `id`.

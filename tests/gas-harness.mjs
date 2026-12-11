@@ -53,6 +53,7 @@ export function createBackend({ realTime = false } = {}) {
   const tokens = {}; // credential -> tokeninfo
   let clock = 1_700_000_000_000;
   let urlFetches = 0;
+  const fcm = { sent: [], dead: new Set(), tokenRequests: 0 }; // simulovaný Firebase Cloud Messaging
 
   const ss = {
     getSheetByName: n => sheets[n] || null,
@@ -78,7 +79,26 @@ export function createBackend({ realTime = false } = {}) {
     },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     UrlFetchApp: {
-      fetch: url => {
+      fetchAll: reqs => reqs.map(r => {
+        const body = JSON.parse(r.payload);
+        const t = body.message.token;
+        if (fcm.dead.has(t)) return { getResponseCode: () => 404, getContentText: () => '{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}' };
+        fcm.sent.push({ token: t, data: body.message.data, headers: body.message.webpush.headers, auth: r.headers.Authorization });
+        return { getResponseCode: () => 200, getContentText: () => '{"name":"projects/x/messages/1"}' };
+      }),
+      fetch: (url, opts) => {
+        if (url === 'https://oauth2.googleapis.com/token') {
+          fcm.tokenRequests++;
+          // Over podpis JWT verejným kľúčom zo service accountu (ako Google).
+          const [h, c, sig] = String(opts.payload.assertion).split('.');
+          const sa = JSON.parse(props.FCM_SERVICE_ACCOUNT);
+          const okSig = crypto.createVerify('RSA-SHA256').update(h + '.' + c).verify(crypto.createPublicKey(sa.private_key), Buffer.from(sig, 'base64url'));
+          const claim = JSON.parse(Buffer.from(c, 'base64url').toString('utf8'));
+          if (!okSig || claim.iss !== sa.client_email || !/firebase\.messaging/.test(claim.scope)) {
+            return { getResponseCode: () => 400, getContentText: () => '{"error":"invalid_grant"}' };
+          }
+          return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ access_token: 'at-' + fcm.tokenRequests, expires_in: 3600 }) };
+        }
         urlFetches++;
         const cred = decodeURIComponent(url.split('id_token=')[1]);
         const info = tokens[cred];
@@ -89,6 +109,10 @@ export function createBackend({ realTime = false } = {}) {
       getUuid: () => crypto.randomUUID(),
       computeDigest: (_a, text) => [...crypto.createHash('sha256').update(text, 'utf8').digest()].map(b => (b > 127 ? b - 256 : b)),
       DigestAlgorithm: { SHA_256: 'sha256' },
+      newBlob: text => ({ getBytes: () => [...Buffer.from(String(text), 'utf8')] }),
+      base64EncodeWebSafe: data => Buffer.from(typeof data === 'string' ? Buffer.from(data, 'utf8') : data.map(b => b & 0xff)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
+      computeRsaSha256Signature: (input, key) => [...crypto.createSign('RSA-SHA256').update(input).sign(key)],
+      formatDate: (d, tz, fmt) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d),
       Charset: { UTF_8: 'utf8' }
     },
     ContentService: {
@@ -97,7 +121,7 @@ export function createBackend({ realTime = false } = {}) {
     },
     ScriptApp: {
       getProjectTriggers: () => [],
-      newTrigger: () => { const b = { timeBased: () => b, everyWeeks: () => b, onWeekDay: () => b, atHour: () => b, create: () => b }; return b; },
+      newTrigger: () => { const b = { timeBased: () => b, everyWeeks: () => b, everyMinutes: () => b, onWeekDay: () => b, atHour: () => b, create: () => b }; return b; },
       WeekDay: { MONDAY: 1 }
     }
   };
@@ -105,7 +129,7 @@ export function createBackend({ realTime = false } = {}) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'apps-script/Code.gs'), 'utf8'), sandbox);
 
   const api = {
-    sandbox, sheets, props, cache,
+    sandbox, sheets, props, cache, fcm,
     get urlFetches() { return urlFetches; },
     tick(ms = 1000) { clock += ms; return clock; },
     get now() { return clock; },
@@ -113,6 +137,16 @@ export function createBackend({ realTime = false } = {}) {
       props.CLIENT_ID = clientId;
       props.ALLOWED_EMAILS = allowed.join(', ');
     },
+    /** Zapne FCM so skutočným (testovacím) RSA kľúčom, aby sa overil aj podpis JWT. */
+    enableFcm() {
+      const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+      props.FCM_SERVICE_ACCOUNT = JSON.stringify({
+        type: 'service_account', project_id: 'remapp-test', client_email: 'fcm@remapp-test.iam.gserviceaccount.com',
+        private_key: privateKey.export({ type: 'pkcs8', format: 'pem' })
+      });
+    },
+    setClock(ms) { clock = ms; },
+    flush() { sandbox.flushNotifications(); },
     /** Zaregistruje Google ID token, ktorý „tokeninfo“ uzná. */
     googleToken(email, over = {}) {
       const cred = 'jwt-' + crypto.randomUUID();

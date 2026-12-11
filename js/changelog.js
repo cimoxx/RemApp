@@ -1,6 +1,19 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.1.0',
+    date: '2026-12-11',
+    changes: [
+      'Push upozornenia: keď partner pridá položky do zdieľaného zoznamu, príde jedno zhrnutie (nie za každú položku).',
+      'Upozornenie aj na dokončený nákup a na nový zdieľaný zoznam. Zo súkromných zoznamov nechodí nič.',
+      'Ťuknutie na upozornenie otvorí priamo daný zoznam. V otvorenej appke sa namiesto neho ukáže krátka správa.',
+      'V Nastaveniach → Upozornenia: zapnutie pre toto zariadenie, typy upozornení, stlmenie zoznamov, tichý režim v noci a skúšobné upozornenie.',
+      'Meno a tvar („pridal“ / „pridala“), pod ktorým ťa partner uvidí v upozorneniach.',
+      'Odznak na ikone appky s počtom nových položiek. Po otvorení zoznamu zmizne.',
+      'Oprava: keď si po ťuknutí na čip hneď začal písať ďalšiu položku, rozpísaný text sa niekedy zmazal.'
+    ]
+  },
+  {
     version: '1.0.0',
     date: '2026-11-23',
     changes: [

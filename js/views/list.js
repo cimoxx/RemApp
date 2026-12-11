@@ -183,6 +183,9 @@ export function mountList(root, ctx, listId) {
   /* ------------------------------------------------------------ ADD */
 
   async function add(entry) {
+    // Pole vymazať iba vtedy, ak v ňom je stále ten istý text. Keď po ťuknutí na čip hneď
+    // píšeš ďalšiu položku, rozpísaný text sa nesmie stratiť.
+    const typed = input.value;
     const res = await store.addItem(listId, entry);
     if (res.status === 'exists') {
       toast(`„${res.item.name}“ už v zozname je.`);
@@ -194,8 +197,10 @@ export function mountList(root, ctx, listId) {
     } else if (res.status === 'added') {
       flashId = res.item.id;
     }
-    input.value = '';
-    active = -1;
+    if (input.value === typed) {
+      input.value = '';
+      active = -1;
+    }
     renderSuggest();
   }
 
