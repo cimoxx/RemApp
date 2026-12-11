@@ -1,6 +1,15 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.5.0',
+    date: '2026-12-11',
+    changes: [
+      'Nová neónová ikona.',
+      'Skryté zoznamy (napr. darčeky): v nastaveniach zoznamu zapni „Skryť zoznam“ a nastav PIN. Zoznam zmizne z prehľadu a jeho položky sa neukážu v návrhoch ani v notifikáciách.',
+      'Skryté zoznamy otvoríš podržaním loga RemApp na úvodnej obrazovke a PIN-om alebo odtlačkom prsta. Tlačidlom „Zamknúť“ alebo zatvorením appky sa znova schovajú.'
+    ]
+  },
+  {
     version: '1.4.1',
     date: '2026-12-11',
     changes: [

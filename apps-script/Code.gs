@@ -47,7 +47,7 @@ const KEY_OF = {
 const BOOL_COLS = { shared: 1, deleted: 1, checked: 1, enabled: 1 };
 const NUM_COLS = { createdAt: 1, updatedAt: 1, sharedChangedAt: 1, serverAt: 1, checkedAt: 1, order: 1, count: 1, lastUsedAt: 1, lastSeenAt: 1 };
 const CATEGORIES = ['ovocie', 'pecivo', 'mliecne', 'maso', 'mrazene', 'trvanlive', 'napoje', 'drogeria', 'domacnost', 'ine'];
-const PREF_KEYS = { categoryOrder: 1, listOrder: 1, notify: 1, profile: 1 };
+const PREF_KEYS = { categoryOrder: 1, listOrder: 1, notify: 1, profile: 1, hiddenLists: 1, hidePin: 1 };
 const SHARED_OWNER = '*';
 
 /* ------------------------------------------------------------------ HTTP */

@@ -38,6 +38,7 @@ const SHELL = [
   './js/voice.js',
   './js/wake.js',
   './js/autocorrect.js',
+  './js/hidden.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
@@ -137,6 +138,34 @@ async function updateBadge() {
   } catch (_) { /* odznaky nie sú podporované */ }
 }
 
+/** Id skrytých zoznamov z IndexedDB appky (Prefs „hiddenLists“). */
+function hiddenLists() {
+  return new Promise(resolve => {
+    try {
+      const req = indexedDB.open('remapp');
+      req.onerror = () => resolve([]);
+      req.onsuccess = () => {
+        try {
+          const g = req.result.transaction('prefs').objectStore('prefs').get('hiddenLists');
+          g.onsuccess = () => {
+            try {
+              const v = g.result ? JSON.parse(g.result.value) : [];
+              resolve(Array.isArray(v) ? v : []);
+            } catch (_) {
+              resolve([]);
+            }
+          };
+          g.onerror = () => resolve([]);
+        } catch (_) {
+          resolve([]);
+        }
+      };
+    } catch (_) {
+      resolve([]);
+    }
+  });
+}
+
 async function handlePush(d) {
   if (!d || !d.type) return;
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -145,6 +174,10 @@ async function handlePush(d) {
   visible.forEach(c => c.postMessage({ type: 'remapp-push', data: d }));
   if (visible.length && d.type !== 'test' && !MUST_SHOW) return;
 
+  // Skrytý zoznam: notifikácia bez názvu zoznamu a položiek.
+  if (d.listId && (await hiddenLists()).includes(d.listId)) {
+    d = { type: 'hidden', listId: d.listId, at: d.at };
+  }
   const tag = tagFor(d);
   const prev = (await self.registration.getNotifications({ tag }))[0];
   const data = self.RemNotify.merge(prev && prev.data, d);

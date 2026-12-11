@@ -327,7 +327,7 @@ try {
   await shot(b.page, '05-list-dark-partner');
 
   await b.page.click('[data-act=settings]');
-  assert.equal(await b.page.$('.sheet .switch'), null, 'partner nesmie vidieť prepínač zdieľania');
+  assert.equal(await b.page.$('.sheet [name=shared]'), null, 'partner nesmie vidieť prepínač zdieľania');
   await b.page.click('.sheet-close');
   step('B: v nastaveniach zoznamu nie je prepínač zdieľania');
 
@@ -390,6 +390,74 @@ try {
   const histB = await b.page.$$eval('.hist-name', els => els.map(e => e.textContent));
   assert.ok(!histB.includes('Banány') && !histB.includes('Prsteň zlatý'));
   step('Nastavenia: zmazanie z histórie sa prenieslo, súkromná história B nevidí');
+
+  // ---------------------------------------------------------------- skryté zoznamy
+  {
+    await a.page.goto(BASE + '#/');
+    await a.page.click('.list-card:has-text("Darček") [data-act=open]');
+    await a.page.click('[data-act=settings]');
+    await a.page.click('.sheet .toggle-row:has-text("Skryť zoznam") .switch');
+    await a.page.click('.sheet button:has-text("Uložiť")');
+    await a.page.waitForSelector('.sheet [name=pin2]');
+    await a.page.fill('.sheet [name=pin]', '1234');
+    await a.page.fill('.sheet [name=pin2]', '1243');
+    await a.page.click('.sheet button:has-text("Uložiť PIN")');
+    await a.page.waitForSelector('.sheet .form-error:has-text("nezhodujú")');
+    await a.page.fill('.sheet [name=pin2]', '1234');
+    await a.page.click('.sheet button:has-text("Uložiť PIN")');
+    await a.page.waitForSelector('.toast:has-text("Zoznam je skrytý")');
+    await synced(a.page);
+    await a.page.click('[data-act=back]');
+    // práve odomknuté: zoznam je v sekcii „Skryté zoznamy“
+    await a.page.waitForSelector('.cards-hidden .list-card:has-text("Darček")');
+    await shot(a.page, '12-hidden-unlocked');
+    await a.page.click('[data-act=lock-hidden]');
+    await a.page.waitForSelector('.list-card:has-text("Darček")', { state: 'detached' });
+    assert.equal(await a.page.$('.section-hidden'), null, 'po zamknutí žiadna stopa');
+    await shot(a.page, '13-hidden-locked');
+    // návrhy v inom zozname neukazujú položky zo skrytého zoznamu
+    await a.page.click('.list-card:has-text("Lidl") [data-act=open]');
+    await a.page.fill('#add-input', 'prst');
+    await sleep(200);
+    assert.equal(await a.page.$('.suggest-item:has-text("Prsteň"), [role=option]:has-text("Prsteň")'), null, 'návrh zo skrytého zoznamu');
+    await a.page.fill('#add-input', '');
+    await a.page.click('[data-act=back]');
+    // priamy odkaz na skrytý zoznam pýta PIN
+    const darcekId = await a.page.evaluate(async () => {
+      const req = indexedDB.open('remapp');
+      const db = await new Promise(r => { req.onsuccess = () => r(req.result); });
+      const all = await new Promise(r => { const g = db.transaction('lists').objectStore('lists').getAll(); g.onsuccess = () => r(g.result); });
+      return all.find(l => l.name === 'Darček').id;
+    });
+    await a.page.evaluate(id => { location.hash = '#/list/' + id; }, darcekId);
+    await a.page.waitForSelector('.sheet [name=pin]');
+    await a.page.click('.sheet .sheet-close');
+    await a.page.waitForFunction(() => location.hash === '#/' || location.hash === '');
+    await a.page.waitForSelector('.brand-name');
+    // podržanie loga → PIN
+    const box = await a.page.locator('.brand').boundingBox();
+    await a.page.mouse.move(box.x + 20, box.y + box.height / 2);
+    await a.page.mouse.down();
+    await sleep(900);
+    await a.page.mouse.up();
+    await a.page.waitForSelector('.sheet [name=pin]');
+    await a.page.fill('.sheet [name=pin]', '0000');
+    await a.page.click('.sheet button:has-text("Odomknúť")');
+    await a.page.waitForSelector('.sheet .form-error:has-text("Nesprávny PIN")');
+    await shot(a.page, '14-hidden-pin');
+    await a.page.fill('.sheet [name=pin]', '1234');
+    await a.page.click('.sheet button:has-text("Odomknúť")');
+    await a.page.waitForSelector('.cards-hidden .list-card:has-text("Darček")');
+    await a.page.click('.cards-hidden .list-card:has-text("Darček") [data-act=open]');
+    await a.page.waitForSelector('.item-row:has-text("Prsteň zlatý")');
+    // PIN je synchronizovaný cez server: po reloade (zamknuté) platí ten istý
+    await a.page.reload();
+    await a.page.waitForSelector('.sheet [name=pin]');
+    await a.page.fill('.sheet [name=pin]', '1234');
+    await a.page.click('.sheet button:has-text("Odomknúť")');
+    await a.page.waitForSelector('.item-row:has-text("Prsteň zlatý")');
+    step('Skryté zoznamy: PIN, zmiznutie z prehľadu, návrhy, priamy odkaz, podržanie loga');
+  }
 
   assert.deepEqual(errors, []);
   console.log(`\nVšetko OK. Screenshoty: ${SHOTS}`);

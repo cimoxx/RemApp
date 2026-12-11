@@ -151,10 +151,13 @@ export async function deleteList(id) {
   await commit('lists', { ...l, deleted: true, updatedAt: now(), updatedBy: state.me }, ops);
 }
 
-export async function moveList(id, dir) {
-  const ids = sortedLists().map(l => l.id);
+/** Posunie zoznam o jedno miesto; `visible` = ktoré zoznamy sa rátajú (skryté sa preskočia). */
+export async function moveList(id, dir, visible = () => true) {
+  const lists = sortedLists();
+  const ids = lists.map(l => l.id);
   const i = ids.indexOf(id);
-  const j = i + dir;
+  let j = i + dir;
+  while (j >= 0 && j < ids.length && !visible(lists[j])) j += dir;
   if (i < 0 || j < 0 || j >= ids.length) return;
   [ids[i], ids[j]] = [ids[j], ids[i]];
   await setPref('listOrder', ids);

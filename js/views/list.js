@@ -7,6 +7,10 @@ import { suggest, topItems } from '../history.js';
 import { icon, toast, undoToast, keepFocus } from '../ui.js';
 import { escapeHtml, normalize, parseQuickInput, haptic, plural } from '../util.js';
 import { openListSettings } from './list-form.js';
+import { filterHistory } from '../hidden.js';
+
+// História pre návrhy: bez položiek zo zamknutých skrytých zoznamov.
+const hist = () => filterHistory(store.mergedHistory());
 import { openItemEditor } from './item-editor.js';
 import { openVoiceReview } from './voice-review.js';
 import { autocorrect } from '../autocorrect.js';
@@ -166,7 +170,7 @@ export function mountList(root, ctx, listId) {
   }
 
   function renderChips() {
-    const merged = store.mergedHistory();
+    const merged = hist();
     const chips = topItems(merged, { exclude: openKeys(), limit: 14 });
     chipsEl.innerHTML = chips.length
       ? chips.map(h => `<button type="button" class="chip" data-key="${escapeHtml(h.key)}"><span aria-hidden="true">${categoryOf(h.category).emoji}</span>${escapeHtml(h.displayName)}</button>`).join('')
@@ -176,7 +180,7 @@ export function mountList(root, ctx, listId) {
 
   function renderSuggest() {
     const q = input.value.trim();
-    suggestions = q ? suggest(q, store.mergedHistory(), { exclude: openKeys(), limit: 5 }) : [];
+    suggestions = q ? suggest(q, hist(), { exclude: openKeys(), limit: 5 }) : [];
     if (active >= suggestions.length) active = -1;
     chipsEl.hidden = !!q || !chipsEl.innerHTML;
     if (!suggestions.length) {
@@ -226,7 +230,7 @@ export function mountList(root, ctx, listId) {
     const t = text.trim();
     if (!t) return;
     // Presná zhoda s históriou má prednosť pred rozpoznaním množstva („7 days“ ostane názvom).
-    const h = store.mergedHistory().get(normalize(t));
+    const h = hist().get(normalize(t));
     if (h) return add({ name: h.displayName });
     return add(parseQuickInput(t));
   }
@@ -271,7 +275,7 @@ export function mountList(root, ctx, listId) {
       renderSuggest();
     }
     if (!text) return toast('Nič som nepočul. Skús to znova.');
-    const merged = store.mergedHistory();
+    const merged = hist();
     const entries = parseSpoken(text).map(e => {
       const name = autocorrect(resolveName(e.name, merged), merged);
       return { ...e, name, heard: normalize(name) === normalize(e.name) ? '' : e.name };
@@ -338,7 +342,7 @@ export function mountList(root, ctx, listId) {
   chipsEl.addEventListener('click', e => {
     const chip = e.target.closest('[data-key]');
     if (!chip) return;
-    const h = store.mergedHistory().get(chip.dataset.key);
+    const h = hist().get(chip.dataset.key);
     if (h) {
       haptic(8);
       add({ name: h.displayName });

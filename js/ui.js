@@ -10,6 +10,7 @@ const PATHS = {
   back: '<path d="m15 18-6-6 6-6"/>',
   next: '<path d="m9 18 6-6-6-6"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  finger: '<path d="M12 11v4a6 6 0 0 1-1 3.3"/><path d="M8.5 6.5A6 6 0 0 1 18 11v2a12 12 0 0 1-.6 3.8"/><path d="M6 10a6 6 0 0 1 .7-2.8"/><path d="M6 14v-3"/><path d="M9 20.5a10 10 0 0 0 .9-2"/><path d="M14.7 21a16 16 0 0 0 .3-3"/><path d="M9 11a3 3 0 0 1 6 0v1"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',

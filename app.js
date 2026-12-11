@@ -13,6 +13,7 @@ import { mountList } from './js/views/list.js';
 import { mountSettings } from './js/views/settings.js';
 import { initPullToRefresh } from './js/pull-refresh.js';
 import { initWakeLock, setOnList } from './js/wake.js';
+import * as hidden from './js/hidden.js';
 
 const html = document.documentElement;
 const viewEl = document.getElementById('view');
@@ -92,7 +93,13 @@ function route() {
   viewEl.innerHTML = '';
   const ctx = { navigate, back, syncPill, isLoading, session, logout };
   const m = hash.match(/^#\/list\/([A-Za-z0-9-]+)$/);
-  if (m && store.getList(m[1])) {
+  if (m && store.getList(m[1]) && hidden.isHidden(m[1]) && !hidden.isUnlocked()) {
+    // Skrytý zoznam (napr. z notifikácie): najprv odomknúť, inak prehľad.
+    history.replaceState(null, '', '#/');
+    currentRoute = 'home';
+    current = mountHome(viewEl, ctx);
+    hidden.requestUnlock().then(ok => ok && navigate(hash));
+  } else if (m && store.getList(m[1])) {
     currentRoute = 'list';
     current = mountList(viewEl, ctx, m[1]);
     push.clearForList(m[1]);
@@ -130,7 +137,10 @@ function showAuth(message) {
     return;
   }
   auth.showSignIn(document.getElementById('auth-google-btn'), {
-    onLogin: s => startApp(s),
+    onLogin: s => {
+      hidden.markFreshLogin();
+      startApp(s);
+    },
     onStatus: setAuthStatus
   });
 }
@@ -157,6 +167,7 @@ async function logout() {
   await auth.signOut();
   await db.clearAll();
   store.reset();
+  hidden.resetHidden();
   current && current.destroy();
   current = null;
   viewEl.innerHTML = '';
@@ -184,6 +195,7 @@ function onWorkerMessage(e) {
     sync.syncNow();
     const d = msg.data;
     if (d.type === 'test') return;
+    if (d.listId && hidden.isHidden(d.listId) && !hidden.isUnlocked()) return; // skrytý zoznam: bez toastu
     const here = d.listId && d.listId === currentListId();
     const { body } = self.RemNotify.build(d);
     toast(here ? body : `${d.listName}: ${body}`, here || !d.listId ? {} : {
@@ -260,6 +272,20 @@ async function boot() {
   window.__remappBooted = true; // poistka v js/boot-guard.js: moduly sa načítali
   registerServiceWorker();
   initWakeLock();
+  hidden.initHidden({
+    logout,
+    // Po zamknutí: z otvoreného skrytého zoznamu späť na prehľad.
+    onLock: () => {
+      const id = currentListId();
+      if (id && hidden.isHidden(id)) {
+        history.replaceState(null, '', '#/');
+        navStack.length = 0;
+        navStack.push('#/');
+        route();
+      } else if (current) current.update();
+    }
+  });
+  hidden.onHiddenChange(() => current && current.update());
   initPullToRefresh(viewEl, refreshAll);
   document.getElementById('app-version').textContent = `v${self.APP_VERSION}`;
   try {

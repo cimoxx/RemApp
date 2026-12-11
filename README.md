@@ -70,6 +70,7 @@ tests/                                 – testy backendu, klienta a end-to-end 
 - Pri písaní sa ponúkajú návrhy z histórie (bez diakritiky, zoradené podľa frekvencie a toho, kedy sa položka naposledy kupovala). Pod poľom sú čipy s najčastejšími položkami.
 - Rýchle zadanie množstva: „2 rožky“, „2x mlieko“, „500 g syr“, „syr 500g“.
 - **Hlasové zadávanie** (mikrofón vedľa poľa, Chrome): „mlieko, dva rožky, kilo jabĺk a šampón“ sa rozdelí na položky s množstvom. V Nastaveniach sa pre každé zariadenie volí režim „Najprv skontrolovať“ alebo „Pridať hneď“ (so Späť). Rozpoznávanie robí prehliadač cez servery Google, preto potrebuje internet. Diktuj s krátkou pauzou medzi položkami; diktovanie skončí až slovom „ukončiť“ / „koniec“ / „hotovo“, frázou „to bude všetko“ / „viac už nemám“ alebo krížikom. Zle vyslovené názvy sa opravia podľa slovníka a histórie („korkuma“ → kurkuma, „saloma“ → saláma; `js/autocorrect.js`).
+- **Skryté zoznamy** (napr. darčeky): v nastaveniach zoznamu „Skryť zoznam“ + PIN (4–8 číslic), voliteľne odtlačok prsta (WebAuthn, len v tomto zariadení). Zoznam zmizne z prehľadu, z návrhov aj z textu notifikácií; otvorí sa podržaním loga RemApp. Je to ochrana pred pohľadom cez plece, nie šifrovanie. Zoznam skrytých a PIN (hash) sa synchronizujú v Prefs – **po aktualizácii na 1.5.0 nasaď novú verziu Code.gs** (Nasadiť → Spravovať nasadenia → Upraviť → Nová verzia).
 - **Nechať obrazovku zapnutú** (Nastavenia): vypnuté / v otvorenom zozname / vždy – telefón sa v obchode nezamyká (Screen Wake Lock, po 30 min bez dotyku sa uvoľní).
 
 ---

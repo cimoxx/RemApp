@@ -3,6 +3,7 @@ import * as store from '../store.js';
 import { icon } from '../ui.js';
 import { escapeHtml, plural } from '../util.js';
 import { openListForm } from './list-form.js';
+import * as hidden from '../hidden.js';
 
 export function mountHome(root, ctx) {
   let reorder = false;
@@ -10,7 +11,7 @@ export function mountHome(root, ctx) {
   root.innerHTML = `
     <header class="topbar">
       <div class="brand">
-        <span class="brand-icon">${icon('cart')}</span>
+        <img class="brand-logo" src="icons/icon-192.png" alt="" width="46" height="46" draggable="false">
         <div class="brand-text">
           <h1 class="brand-name">RemApp</h1>
           <div class="brand-sub">Nákupné zoznamy</div>
@@ -28,6 +29,7 @@ export function mountHome(root, ctx) {
 
   const main = root.querySelector('#home-main');
   root.querySelector('[data-slot=sync]').replaceWith(ctx.syncPill);
+  hidden.bindSecretEntry(root.querySelector('.brand'));
   root.querySelector('[data-act=new]').addEventListener('click', () => openListForm({ onCreated: l => ctx.navigate(`#/list/${l.id}`) }));
 
   main.addEventListener('click', e => {
@@ -39,12 +41,30 @@ export function mountHome(root, ctx) {
       reorder = !reorder;
       render();
     }
-    if (btn.dataset.act === 'up') store.moveList(id, -1);
-    if (btn.dataset.act === 'down') store.moveList(id, 1);
+    if (btn.dataset.act === 'lock-hidden') {
+      hidden.lock();
+      return;
+    }
+    if (btn.dataset.act === 'up') store.moveList(id, -1, l => !hidden.isHidden(l.id));
+    if (btn.dataset.act === 'down') store.moveList(id, 1, l => !hidden.isHidden(l.id));
   });
 
   function render() {
-    const lists = store.sortedLists();
+    const all = store.sortedLists();
+    const lists = all.filter(l => !hidden.isHidden(l.id));
+    const secret = hidden.isUnlocked() ? all.filter(l => hidden.isHidden(l.id)) : [];
+    const secretHtml = secret.length ? `
+      <div class="section-head section-hidden">
+        <h2 class="section-title">${icon('lock')} Skryté zoznamy</h2>
+        <button type="button" class="link-btn" data-act="lock-hidden">${icon('lock')} Zamknúť</button>
+      </div>
+      <div class="cards cards-hidden">
+        ${secret.map(l => card(l, 0, 1, true)).join('')}
+      </div>` : '';
+    if (!lists.length && secretHtml) {
+      main.innerHTML = secretHtml;
+      return;
+    }
     if (!lists.length) {
       main.innerHTML = ctx.isLoading()
         ? `<div class="state"><div class="spinner" aria-hidden="true"></div><p class="state-title">Načítavam zoznamy…</p></div>`
@@ -62,26 +82,27 @@ export function mountHome(root, ctx) {
       </div>
       <div class="cards">
         ${lists.map((l, i) => card(l, i, lists.length)).join('')}
-      </div>`;
+      </div>${secretHtml}`;
   }
 
-  function card(l, i, n) {
+  function card(l, i, n, isSecret = false) {
+    const ro = reorder && !isSecret;
     const pending = store.pendingCount(l.id);
     const total = store.itemsOf(l.id).length;
     const mine = store.isOwner(l);
     const kind = l.shared ? (mine ? 'Zdieľaný' : 'Zdieľaný partnerom') : 'Súkromný';
     const meta = total === 0 ? 'prázdny' : pending === 0 ? 'všetko kúpené' : `${pending} ${plural(pending, ['položka', 'položky', 'položiek'])} na kúpu`;
     return `
-      <div class="list-card${reorder ? ' is-reorder' : ''}" data-id="${escapeHtml(l.id)}">
-        <button type="button" class="list-card-main" data-act="open" ${reorder ? 'tabindex="-1"' : ''}>
+      <div class="list-card${ro ? ' is-reorder' : ''}${isSecret ? ' is-hidden-list' : ''}" data-id="${escapeHtml(l.id)}">
+        <button type="button" class="list-card-main" data-act="open" ${ro ? 'tabindex="-1"' : ''}>
           <span class="list-kind ${l.shared ? 'is-shared' : 'is-private'}" title="${kind}">${icon(l.shared ? 'users' : 'lock')}</span>
           <span class="list-text">
             <span class="list-name">${escapeHtml(l.name)}</span>
             <span class="list-meta">${kind} · ${meta}</span>
           </span>
-          ${reorder ? '' : `<span class="count-badge${pending ? '' : ' is-zero'}" aria-label="${pending} nevybavených">${pending || icon('check')}</span>`}
+          ${ro ? '' : `<span class="count-badge${pending ? '' : ' is-zero'}" aria-label="${pending} nevybavených">${pending || icon('check')}</span>`}
         </button>
-        ${reorder ? `
+        ${ro ? `
           <div class="reorder-btns">
             <button type="button" class="icon-btn" data-act="up" aria-label="Posunúť vyššie" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
             <button type="button" class="icon-btn" data-act="down" aria-label="Posunúť nižšie" ${i === n - 1 ? 'disabled' : ''}>${icon('down')}</button>

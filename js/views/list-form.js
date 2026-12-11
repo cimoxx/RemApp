@@ -2,6 +2,7 @@
 import * as store from '../store.js';
 import { openSheet, confirmDialog, toast, undoToast, icon } from '../ui.js';
 import { escapeHtml } from '../util.js';
+import * as hidden from '../hidden.js';
 
 const SHARE_HELP_ON = 'Zoznam aj jeho položky vidí a upravuje aj partner.';
 const SHARE_HELP_OFF = 'Súkromný zoznam vidíš iba ty. Partnerovi sa nezobrazí ani jeho názov.';
@@ -66,6 +67,13 @@ export function openListSettings(listId, { onDeleted } = {}) {
         </label>
         ${owner ? shareToggle(l.shared) : `
           <div class="info-row">${icon('users')}<span>Zdieľaný zoznam. Vlastník: <b>${escapeHtml(l.owner)}</b>. Zdieľanie môže vypnúť iba vlastník.</span></div>`}
+        <label class="toggle-row">
+          <span class="toggle-text">
+            <span class="toggle-label">Skryť zoznam</span>
+            <span class="toggle-help">Nezobrazí sa v prehľade${l.shared ? ' (skryje sa iba u teba)' : ''}. Otvoríš ho podržaním loga RemApp a PIN-om alebo odtlačkom prsta.</span>
+          </span>
+          <input type="checkbox" class="switch" name="hidden" ${hidden.isHidden(listId) ? 'checked' : ''}>
+        </label>
         <button type="submit" class="btn btn-primary btn-block">Uložiť</button>
       </form>
       <div class="sheet-actions">
@@ -81,8 +89,17 @@ export function openListSettings(listId, { onDeleted } = {}) {
     const patch = { name: form.name.value.trim() || l.name };
     if (owner) patch.shared = form.shared.checked;
     const sharingChanged = owner && patch.shared !== l.shared;
+    const hide = form.hidden.checked;
+    const hideChanged = hide !== hidden.isHidden(listId);
     await store.updateList(listId, patch);
     await s.close();
+    if (hideChanged) {
+      if (hide && !hidden.hasPin() && !(await hidden.setupPin())) return toast('Zoznam ostal viditeľný – PIN nebol nastavený.');
+      if (hide) await hidden.requestUnlock(); // práve tu je odomknuté; istota pri inom zariadení
+      await hidden.setHidden(listId, hide);
+      toast(hide ? 'Zoznam je skrytý. Otvoríš ho podržaním loga RemApp.' : 'Zoznam je opäť viditeľný v prehľade.', { type: 'success' });
+      return;
+    }
     if (sharingChanged) toast(patch.shared ? 'Zoznam je teraz zdieľaný s partnerom.' : 'Zoznam je teraz súkromný.', { type: 'success' });
   });
 

@@ -6,6 +6,7 @@ import { categoryOf, DEFAULT_ORDER } from '../categories.js';
 import { CHANGELOG } from '../changelog.js';
 import { icon, toast, confirmDialog } from '../ui.js';
 import { escapeHtml, normalize, relativeTime } from '../util.js';
+import * as hidden from '../hidden.js';
 import { WAKE_MODES, wakeSupported, getWakeMode, setWakeMode, isWakeActive, onWakeChange } from '../wake.js';
 import { MODES, PAUSES, getVoiceMode, setVoiceMode, getVoicePause, setVoicePause, voiceSupported } from '../voice.js';
 
@@ -108,6 +109,8 @@ export function mountSettings(root, ctx) {
           <p class="card-help wake-status" id="wake-status"></p>` : `
           <p class="card-help">Tento prehliadač nevie nechať obrazovku zapnutú. Funguje v Chrome na Androide.</p>`}
       </section>
+
+      <section class="card" id="hidden-card"></section>
 
       <section class="card">
         <h2 class="card-title">Synchronizácia</h2>
@@ -274,7 +277,7 @@ export function mountSettings(root, ctx) {
       const nameInput = $('#profile-name');
       if (document.activeElement !== nameInput) nameInput.value = p.name || '';
     }
-    const shared = store.sortedLists().filter(l => l.shared);
+    const shared = hidden.visibleLists().filter(l => l.shared);
     $('#notify-lists').innerHTML = shared.length
       ? shared.map(l => {
         const muted = n.muted.includes(l.id);
@@ -375,7 +378,7 @@ export function mountSettings(root, ctx) {
 
   function renderHistory() {
     const q = normalize(historyQuery);
-    const all = [...store.mergedHistory().values()]
+    const all = [...hidden.filterHistory(store.mergedHistory()).values()]
       .filter(h => !q || h.key.includes(q))
       .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
     const shown = all.slice(0, 150);
@@ -393,8 +396,45 @@ export function mountSettings(root, ctx) {
       : `<li class="hist-empty">${q ? 'Nič sa nenašlo.' : 'História je zatiaľ prázdna. Naplní sa, keď začneš pridávať položky.'}</li>`;
   }
 
+  async function renderHidden() {
+    const has = hidden.hasPin();
+    const bioOk = has && (await hidden.bioSupported());
+    $('#hidden-card').innerHTML = `
+      <h2 class="card-title">Skryté zoznamy</h2>
+      <p class="card-help">Zoznam skryješ v jeho nastaveniach (⋮ → Skryť zoznam). V prehľade sa nezobrazí a jeho položky sa neukážu v návrhoch.
+        Otvoríš ho <b>podržaním loga RemApp</b> na úvodnej obrazovke a PIN-om${bioOk ? ' alebo odtlačkom prsta' : ''}. Po zatvorení appky sa znova zamknú.</p>
+      ${has ? `
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost" data-act="pin-change">${icon('lock')}<span>Zmeniť PIN</span></button>
+          ${bioOk ? `<button type="button" class="btn btn-ghost" data-act="bio-toggle">${icon('finger')}<span>${hidden.bioEnabled() ? 'Vypnúť odtlačok' : 'Zapnúť odtlačok'}</span></button>` : ''}
+        </div>` : ''}`;
+  }
+  $('#hidden-card').addEventListener('click', async e => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'pin-change') {
+      if (!(await hidden.requestUnlock())) return;
+      if (await hidden.setupPin({ title: 'Zmeniť PIN' })) toast('PIN je zmenený.', { type: 'success' });
+    }
+    if (act === 'bio-toggle') {
+      if (hidden.bioEnabled()) {
+        hidden.disableBio();
+        toast('Odtlačok prsta je vypnutý.');
+      } else {
+        if (!(await hidden.requestUnlock())) return;
+        try {
+          await hidden.enableBio();
+          toast('Odtlačok prsta je zapnutý.', { type: 'success' });
+        } catch (_) {
+          toast('Odtlačok sa nepodarilo zapnúť.', { type: 'error' });
+        }
+      }
+      renderHidden();
+    }
+  });
+
   const offStatus = sync.onStatus(renderSync);
   const update = () => {
+    renderHidden();
     renderNotify();
     renderOrder();
     renderHistory();
