@@ -5,7 +5,16 @@ export const GOOGLE_CLIENT_ID = '966607533783-gfhonsihtd4bf6ov0ucs8t0qm62a1an9.a
 // Push notifikácie (README, krok 7). Kým je FIREBASE_CONFIG null, appka funguje bez upozornení.
 // Firebase → Project settings → General → Your apps → Web app → SDK setup and configuration (Config).
 // Tieto hodnoty nie sú tajné, pokojne môžu byť na GitHube.
-export const FIREBASE_CONFIG = null;
+export const FIREBASE_CONFIG = const firebaseConfig = {
+  apiKey: "AIzaSyD2dbwFjFj_5gg0OVgRwhLfE3fSovEngjg",
+  authDomain: "remapp-517413.firebaseapp.com",
+  projectId: "remapp-517413",
+  storageBucket: "remapp-517413.firebasestorage.app",
+  messagingSenderId: "966607533783",
+  appId: "1:966607533783:web:4d3864c05654df437e2292",
+  measurementId: "G-8CWRGVP8YB"
+};
+;
 // Príklad:
 // export const FIREBASE_CONFIG = {
 //   apiKey: 'AIza…',
@@ -15,7 +24,7 @@ export const FIREBASE_CONFIG = null;
 //   appId: '1:966607533783:web:abc123'
 // };
 // Firebase → Project settings → Cloud Messaging → Web Push certificates → Key pair.
-export const FIREBASE_VAPID_KEY = '';
+export const FIREBASE_VAPID_KEY = 'BFkhjW_x51DtJSPzpHDY6OOjxUj8gbSOQRx45DcTZdZ9rcL1K9wWBRoM8opPHIyTNWyhQo-HoLX3MioynsaM6mQ';
 
 export const POLL_MS = 10_000;
 export const PUSH_DEBOUNCE_MS = 500;
