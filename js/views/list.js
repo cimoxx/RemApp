@@ -100,10 +100,8 @@ export function mountList(root, ctx, listId) {
         if (!g) continue;
         const c = categoryOf(key);
         g.sort((a, b) => a.order - b.order);
-        html += `<section class="group">
-            <h2 class="group-title"><span aria-hidden="true">${c.emoji}</span> ${escapeHtml(c.label)}<span class="group-count">${g.length}</span></h2>
-            ${g.map(itemRow).join('')}
-          </section>`;
+        // Bez nadpisu oddelenia (ikona je pri položke) = viac položiek na obrazovke.
+        html += `<section class="group" aria-label="${escapeHtml(c.label)}">${g.map(itemRow).join('')}</section>`;
       }
       if (!open.length) {
         html += `<div class="state state-compact"><div class="state-emoji" aria-hidden="true">🎉</div><p class="state-title">Všetko je v košíku</p></div>`;

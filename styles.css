@@ -312,7 +312,7 @@ html.locked .app { visibility: hidden; }
 
 /* ------------------------------------------------------------ ITEMS */
 
-.group { margin-bottom: 14px; }
+.group { margin-bottom: 10px; }
 .group-title {
   display: flex;
   align-items: center;
@@ -335,11 +335,11 @@ html.locked .app { visibility: hidden; }
   text-align: center;
   color: var(--text-dim);
 }
-.group-title-done { justify-content: space-between; margin-top: 18px; }
+.group-title-done { justify-content: space-between; margin-top: 14px; }
 
 .item-row {
   position: relative;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   border-radius: var(--radius);
   overflow: hidden;
   user-select: none;
@@ -380,11 +380,11 @@ html.locked .app { visibility: hidden; }
 
 .item-content {
   position: relative;
-  min-height: 56px;
+  min-height: 46px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 6px 14px;
+  gap: 10px;
+  padding: 3px 12px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -395,8 +395,8 @@ html.locked .app { visibility: hidden; }
 .item-row.is-pressed .item-content { background: var(--bg-soft); transform: scale(0.99); }
 
 .check {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border-radius: 999px;
   border: 2px solid var(--text-soft);
@@ -412,7 +412,7 @@ html.locked .app { visibility: hidden; }
 /* väčšia dotyková plocha krúžku (44 px) bez zmeny vzhľadu */
 .check::before { content: ''; position: absolute; inset: -10px; }
 .check .icon { width: 15px; height: 15px; stroke-width: 3; }
-.item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
+.item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 3px 0; }
 .item-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .item-name { font-weight: 700; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; min-width: 0; }
 .item-cat { flex-shrink: 0; font-size: 16px; line-height: 1; }
@@ -420,7 +420,7 @@ html.locked .app { visibility: hidden; }
 .item-note { font-size: 12.5px; font-weight: 600; color: var(--text-dim); overflow-wrap: anywhere; }
 .item-qty {
   flex-shrink: 0;
-  padding: 4px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent-strong);

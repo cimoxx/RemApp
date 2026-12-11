@@ -127,8 +127,11 @@ try {
   const t0 = Date.now();
   await addItems(a.page, ['mlieko', '2 rožky', 'banány', 'šampón', 'kuracie prsia']);
   step(`A: 5 položiek pridaných Enterom (${Date.now() - t0} ms spolu)`);
-  assert.deepEqual(await a.page.$$eval('.group-title', els => els.map(e => e.textContent.replace(/\d+$/, '').trim())),
-    ['🥕 Ovocie a zelenina', '🥖 Pečivo', '🥛 Mliečne', '🥩 Mäso a údeniny', '🧴 Drogéria']);
+  // Zoskupené podľa oddelení v poradí obchodu, bez nadpisov (ikona je pri položke).
+  assert.deepEqual(await a.page.$$eval('.group', els => els.map(e => e.getAttribute('aria-label'))),
+    ['Ovocie a zelenina', 'Pečivo', 'Mliečne', 'Mäso a údeniny', 'Drogéria']);
+  assert.deepEqual(await rowNames(a.page), ['Banány', 'Rožky', 'Mlieko', 'Kuracie prsia', 'Šampón']);
+  assert.equal(await a.page.$$eval('.group-title:not(.group-title-done)', els => els.length), 0);
   assert.equal(await a.page.textContent('.item-row:has-text("Rožky") .item-qty'), '2 ks');
   step('A: položky sú zoskupené podľa oddelení, množstvo z „2 rožky“');
 
