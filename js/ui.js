@@ -5,6 +5,7 @@ import { UNDO_MS } from './config.js';
 // Obrysové ikony v štýle Lucide (ISC licencia), 24×24.
 const PATHS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
+  mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
   next: '<path d="m9 18 6-6-6-6"/>',

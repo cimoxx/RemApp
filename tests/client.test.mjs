@@ -77,3 +77,26 @@ test('skloňovanie a veľké písmeno', () => {
   assert.equal(plural(7, ['položka', 'položky', 'položiek']), 'položiek');
   assert.equal(capitalize('čaj'), 'Čaj');
 });
+
+import { parseSpoken, resolveName, spokenToQuick } from '../js/voice.js';
+
+test('hlas: veta sa rozdelí na položky s množstvom', () => {
+  assert.deepEqual(parseSpoken('mlieko, dva rožky, kilo jabĺk a šampón'), [
+    { name: 'mlieko', qty: '' }, { name: 'rožky', qty: '2 ks' }, { name: 'jabĺk', qty: '1 kg' }, { name: 'šampón', qty: '' }
+  ]);
+  assert.deepEqual(parseSpoken('Potrebujeme pol kila syra a potom chlieb.'), [{ name: 'syra', qty: '0,5 kg' }, { name: 'chlieb', qty: '' }]);
+  assert.deepEqual(parseSpoken('kúp ešte vajcia a dve balenia cestovín'), [{ name: 'vajcia', qty: '' }, { name: 'cestovín', qty: '2 bal' }]);
+  assert.deepEqual(parseSpoken('Pivo 12'), [{ name: 'Pivo 12', qty: '' }]);
+  assert.deepEqual(parseSpoken('  a  '), []);
+  assert.equal(spokenToQuick('tri kilá zemiakov'), '3 kg zemiakov');
+});
+
+test('hlas: iný pád sa spáruje s históriou', () => {
+  const m = mergeHistory([
+    { key: 'jablka', owner: '*', displayName: 'Jablká', count: 3, updatedAt: 1 },
+    { key: 'mlieko 1,5 %', owner: '*', displayName: 'Mlieko 1,5 %', count: 9, updatedAt: 1 }
+  ]);
+  assert.equal(resolveName('jabĺk', m), 'Jablká');
+  assert.equal(resolveName('mlieko', m), 'mlieko', 'iný počet slov sa nepáruje');
+  assert.equal(resolveName('syra', m), 'syra');
+});

@@ -6,6 +6,7 @@ import { categoryOf, DEFAULT_ORDER } from '../categories.js';
 import { CHANGELOG } from '../changelog.js';
 import { icon, toast, confirmDialog } from '../ui.js';
 import { escapeHtml, normalize, relativeTime } from '../util.js';
+import { MODES, getVoiceMode, setVoiceMode, voiceSupported } from '../voice.js';
 
 const STATUS_TEXT = {
   ok: 'Všetko je synchronizované.',
@@ -64,6 +65,23 @@ export function mountSettings(root, ctx) {
         </div>
       </section>
 
+      <section class="card" id="voice-card">
+        <h2 class="card-title">Hlasové zadávanie</h2>
+        ${voiceSupported() ? `
+          <p class="card-help">Ťukni na mikrofón vedľa poľa na pridanie a povedz napr. „mlieko, dva rožky, kilo jabĺk a šampón“. Potrebuje internet. Nastavenie platí pre toto zariadenie.</p>
+          <div class="voice-mode" role="radiogroup" aria-label="Režim hlasového zadávania">
+            ${Object.entries({
+              review: 'Ukáže rozpoznané položky, opravíš ich a potvrdíš.',
+              direct: 'Položky sa pridajú okamžite, v toaste je „Späť“.'
+            }).map(([k, help]) => `
+              <label class="cat-opt">
+                <input type="radio" name="voice-mode" value="${k}" ${getVoiceMode() === k ? 'checked' : ''}>
+                <span><b>${escapeHtml(MODES[k])}</b><small>${escapeHtml(help)}</small></span>
+              </label>`).join('')}
+          </div>` : `
+          <p class="card-help">Tento prehliadač hlasové zadávanie nepodporuje. Funguje v Chrome na Androide aj na počítači.</p>`}
+      </section>
+
       <section class="card">
         <h2 class="card-title">Synchronizácia</h2>
         <div id="sync-info" class="sync-info"></div>
@@ -117,6 +135,11 @@ export function mountSettings(root, ctx) {
       danger: true
     });
     if (ok) ctx.logout();
+  });
+  $('#voice-card').addEventListener('change', e => {
+    if (e.target.name !== 'voice-mode') return;
+    setVoiceMode(e.target.value);
+    toast(`Hlasové zadávanie: ${MODES[e.target.value]}`, { type: 'success' });
   });
   $('[data-act=sync]').addEventListener('click', () => sync.syncNow());
   $('[data-act=resync]').addEventListener('click', async () => {

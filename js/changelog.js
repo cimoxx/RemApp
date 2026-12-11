@@ -1,6 +1,15 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.3.0',
+    date: '2026-12-11',
+    changes: [
+      'Hlasové zadávanie: ťukni na mikrofón a povedz napr. „mlieko, dva rožky, kilo jabĺk a šampón“. Appka vetu rozdelí na položky aj s množstvom.',
+      'V Nastaveniach si vyberieš režim: „Najprv skontrolovať“ (rozpoznané položky opravíš a potvrdíš) alebo „Pridať hneď“ (s možnosťou Späť).',
+      'Hlasom vyslovený tvar („kilo jabĺk“) sa spáruje s položkou z histórie („Jablká“), takže sa doplní oddelenie aj poznámka.'
+    ]
+  },
+  {
     version: '1.2.1',
     date: '2026-12-11',
     changes: [

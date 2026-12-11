@@ -8,6 +8,8 @@ import { icon, toast, undoToast, keepFocus } from '../ui.js';
 import { escapeHtml, normalize, parseQuickInput, haptic, plural } from '../util.js';
 import { openListSettings } from './list-form.js';
 import { openItemEditor } from './item-editor.js';
+import { openVoiceReview } from './voice-review.js';
+import { voiceSupported, listen, parseSpoken, resolveName, getVoiceMode } from '../voice.js';
 
 const LONG_PRESS_MS = 480;
 const SWIPE_START_PX = 12;
@@ -33,6 +35,7 @@ export function mountList(root, ctx, listId) {
         <input id="add-input" class="add-input" type="text" placeholder="Pridať položku…" enterkeyhint="enter"
           autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" maxlength="80"
           aria-label="Nová položka" aria-autocomplete="list" aria-controls="suggest">
+        <button class="mic-btn" type="button" data-act="mic" aria-label="Hlasové zadávanie" aria-pressed="false" hidden>${icon('mic')}</button>
         <button class="add-btn" type="submit" aria-label="Pridať">${icon('plus')}</button>
       </form>
     </div>`;
@@ -221,6 +224,69 @@ export function mountList(root, ctx, listId) {
     if (h) return add({ name: h.displayName });
     return add(parseQuickInput(t));
   }
+
+  /* ------------------------------------------------------------ VOICE */
+
+  const micBtn = $('[data-act=mic]');
+  const placeholder = input.placeholder;
+  let listening = null;
+  micBtn.hidden = !voiceSupported();
+
+  function setListening(on) {
+    micBtn.classList.toggle('is-listening', on);
+    micBtn.setAttribute('aria-pressed', String(on));
+    micBtn.setAttribute('aria-label', on ? 'Ukončiť počúvanie' : 'Hlasové zadávanie');
+    input.placeholder = on ? 'Počúvam… napr. „mlieko, dva rožky a chlieb“' : placeholder;
+  }
+
+  async function startVoice() {
+    if (listening) return listening.stop();
+    input.blur();
+    input.value = '';
+    renderSuggest();
+    haptic(10);
+    setListening(true);
+    let text = '';
+    try {
+      listening = listen({ onInterim: t => { input.value = t; } });
+      text = await listening.promise;
+    } catch (err) {
+      if (err.message) toast(err.message, { type: 'error' });
+      return;
+    } finally {
+      listening = null;
+      setListening(false);
+      input.value = '';
+      renderSuggest();
+    }
+    if (!text) return toast('Nič som nepočul. Skús to znova.');
+    const merged = store.mergedHistory();
+    const entries = parseSpoken(text).map(e => ({ ...e, name: resolveName(e.name, merged) }));
+    if (!entries.length) return toast(`Nerozpoznal som žiadnu položku: „${text}“`);
+    if (getVoiceMode() === 'direct') addMany(entries, text);
+    else openVoiceReview({ transcript: text, entries, openKeys: openKeys(), merged, onConfirm: items => addMany(items), onRetry: startVoice });
+  }
+
+  async function addMany(entries, transcript) {
+    const added = [];
+    let skipped = 0;
+    for (const e of entries) {
+      const res = await store.addItem(listId, e);
+      if (res.status === 'added' || res.status === 'restored') added.push(res.item.id);
+      else skipped++;
+    }
+    if (added.length) flashId = added[added.length - 1];
+    render();
+    const n = added.length;
+    const head = transcript ? `„${transcript}“ → ` : '';
+    if (!n) return toast(`${head}všetko už v zozname je.`);
+    const msg = `${head}pridané ${n} ${plural(n, ['položka', 'položky', 'položiek'])}${skipped ? `, ${skipped} už v zozname` : ''}`;
+    undoToast(msg, async () => {
+      for (const id of added) await store.deleteItem(id);
+    });
+  }
+
+  micBtn.addEventListener('click', startVoice);
 
   form.addEventListener('submit', e => {
     e.preventDefault();
@@ -422,6 +488,7 @@ export function mountList(root, ctx, listId) {
   return {
     update: render,
     destroy() {
+      if (listening) listening.abort();
       gesture = null;
     }
   };

@@ -78,6 +78,21 @@ async function user(email, { dark = false } = {}) {
   });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await ctx.addInitScript(cred => { window.__TEST_CREDENTIAL = cred; }, be.googleToken(email));
+  // Falošné rozpoznávanie reči: „povie“ text z window.__VOICE_TEXT.
+  await ctx.addInitScript(() => {
+    window.SpeechRecognition = window.webkitSpeechRecognition = class {
+      start() {
+        setTimeout(() => {
+          const r = [{ transcript: window.__VOICE_TEXT || '' }];
+          r.isFinal = true;
+          this.onresult && this.onresult({ resultIndex: 0, results: [r] });
+          this.onend && this.onend();
+        }, 150);
+      }
+      stop() {}
+      abort() {}
+    };
+  });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`${email}: ${e.message}`));
   page.on('console', m => { if (m.type() === 'error' && !/fonts|ERR_FAILED/.test(m.text())) errors.push(`${email}: ${m.text()}`); });
@@ -198,6 +213,45 @@ try {
     await a.page.waitForSelector('.toast:has-text("Aktuálne")');
     assert.ok(a.bodies.length > before, 'potiahnutie nadol spustilo synchronizáciu');
     step('A: potiahnutie nadol obnovilo zoznam');
+  }
+
+  // Hlasové zadávanie – režim „Najprv skontrolovať“ (predvolený)
+  {
+    const count = () => a.page.$$eval('.item-row:not(.is-checked)', els => els.length);
+    const n0 = await count();
+    await a.page.evaluate(() => { window.__VOICE_TEXT = 'dva rožky, kilo jabĺk a chlieb'; });
+    await a.page.click('[data-act=mic]');
+    await a.page.waitForSelector('.sheet .voice-row');
+    assert.deepEqual(await a.page.$$eval('.voice-name', els => els.map(e => e.value)), ['Rožky', 'jabĺk', 'chlieb']);
+    assert.equal(await a.page.isChecked('.voice-row[data-i="0"] .voice-check'), false, 'Rožky už v zozname sú');
+    await sleep(300);
+    await shot(a.page, '07-voice-review');
+    await a.page.uncheck('.voice-row[data-i="2"] .voice-check');
+    await a.page.fill('.voice-row[data-i="1"] .voice-name', 'Jablká');
+    await a.page.click('.sheet [data-act=ok]');
+    await a.page.waitForSelector('.item-row:has-text("Jablká") .item-qty:has-text("1 kg")');
+    assert.equal(await count(), n0 + 1);
+    await a.page.click('.toast-action'); // Späť
+    await a.page.waitForSelector('.item-row:has-text("Jablká")', { state: 'detached' });
+    step('Hlas: kontrola rozpoznaných položiek, oprava názvu, pridanie a Späť');
+
+    await a.page.evaluate(() => { location.hash = '#/settings'; });
+    await a.page.click('#voice-card label:has-text("Pridať hneď")');
+    assert.equal(await a.page.isChecked('input[name=voice-mode][value=direct]'), true);
+    await sleep(300);
+    await a.page.locator('#voice-card').screenshot({ path: path.join(SHOTS, '08-voice-settings.png') });
+    await a.page.click('[data-act=back]');
+    await a.page.waitForSelector('[data-act=mic]');
+    await a.page.evaluate(() => { window.__VOICE_TEXT = 'pol kila syra a potom chlieb'; });
+    await a.page.click('[data-act=mic]');
+    await a.page.waitForSelector('.item-row:has-text("Syra") .item-qty:has-text("0,5 kg")');
+    await a.page.waitForSelector('.item-row:has-text("Chlieb")');
+    assert.equal(await a.page.$('.sheet'), null, 'v režime „Pridať hneď“ sa nič nepotvrdzuje');
+    await shot(a.page, '09-voice-direct');
+    await a.page.click('.toast-action');
+    await a.page.waitForSelector('.item-row:has-text("Chlieb")', { state: 'detached' });
+    assert.equal(await count(), n0);
+    step('Hlas: režim „Pridať hneď“ z Nastavení, Späť vráti všetko');
   }
 
   await a.page.click('[data-act=back]');

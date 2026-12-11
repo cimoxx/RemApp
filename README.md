@@ -69,6 +69,7 @@ tests/                                 – testy backendu, klienta a end-to-end 
 - Dlhé podržanie alebo ceruzka otvorí úpravu položky.
 - Pri písaní sa ponúkajú návrhy z histórie (bez diakritiky, zoradené podľa frekvencie a toho, kedy sa položka naposledy kupovala). Pod poľom sú čipy s najčastejšími položkami.
 - Rýchle zadanie množstva: „2 rožky“, „2x mlieko“, „500 g syr“, „syr 500g“.
+- **Hlasové zadávanie** (mikrofón vedľa poľa, Chrome): „mlieko, dva rožky, kilo jabĺk a šampón“ sa rozdelí na položky s množstvom. V Nastaveniach sa pre každé zariadenie volí režim „Najprv skontrolovať“ alebo „Pridať hneď“ (so Späť). Rozpoznávanie robí prehliadač cez servery Google, preto potrebuje internet.
 
 ---
 
