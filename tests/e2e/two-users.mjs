@@ -82,14 +82,18 @@ async function user(email, { dark = false } = {}) {
   await ctx.addInitScript(() => {
     window.SpeechRecognition = window.webkitSpeechRecognition = class {
       start() {
-        setTimeout(() => {
-          const r = [{ transcript: window.__VOICE_TEXT || '' }];
-          r.isFinal = true;
+        // __VOICE_STEPS = [[ms od začiatku, priebežný text], …] simuluje diktovanie s pauzami.
+        const steps = window.__VOICE_STEPS || [[150, window.__VOICE_TEXT || '']];
+        const t0 = Date.now();
+        steps.forEach(([at, text], i) => setTimeout(() => {
+          const r = [{ transcript: text }];
+          r.isFinal = i === steps.length - 1;
           this.onresult && this.onresult({ resultIndex: 0, results: [r] });
-          this.onend && this.onend();
-        }, 150);
+          if (r.isFinal && !this.continuous) this.onend && this.onend();
+        }, at));
+        this._t0 = t0;
       }
-      stop() {}
+      stop() { setTimeout(() => this.onend && this.onend(), 10); }
       abort() {}
     };
   });
@@ -252,6 +256,24 @@ try {
     await a.page.waitForSelector('.item-row:has-text("Chlieb")', { state: 'detached' });
     assert.equal(await count(), n0);
     step('Hlas: režim „Pridať hneď“ z Nastavení, Späť vráti všetko');
+
+    // Diktovanie bez „a“ a čiarok: krátka pauza medzi položkami ich rozdelí.
+    await a.page.evaluate(() => {
+      window.__VOICE_TEXT = '';
+      window.__VOICE_STEPS = [[100, 'chle'], [250, 'chleba'], [1300, 'chleba šun'], [1450, 'chleba šunka'],
+        [2500, 'chleba šunka sír'], [3500, 'chleba šunka sír paradajky'], [4600, 'chleba šunka sír paradajky paprika']];
+    });
+    await a.page.click('[data-act=mic]');
+    await a.page.waitForFunction(() => document.querySelector('#add-input').value === 'chleba, šunka, sír');
+    await shot(a.page, '10-voice-dictation');
+    await a.page.waitForSelector('.toast:has-text("pridané 5 položiek")', { timeout: 12000 });
+    for (const n of ['Chleba', 'Šunka', 'Sír', 'Paradajky', 'Paprika']) await a.page.waitForSelector(`.item-row:has-text("${n}")`);
+    await shot(a.page, '11-voice-dictation-added');
+    await a.page.click('.toast-action');
+    await a.page.waitForSelector('.item-row:has-text("Paprika")', { state: 'detached' });
+    assert.equal(await count(), n0);
+    await a.page.evaluate(() => { window.__VOICE_STEPS = null; });
+    step('Hlas: diktovanie s pauzami → 5 samostatných položiek, ukončené po chvíli ticha');
   }
 
   await a.page.click('[data-act=back]');

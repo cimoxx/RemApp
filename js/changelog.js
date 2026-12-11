@@ -1,6 +1,15 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.3.1',
+    date: '2026-12-11',
+    changes: [
+      'Diktovanie po položkách: krátka pauza medzi slovami začne novú položku („chlieb … šunka … syr“ = 3 položky). Počas diktovania vidíš rozdelenie s čiarkami.',
+      'Počúvanie už neskončí pri prvej pauze – skončí po chvíli ticha alebo ďalším ťukom na mikrofón.',
+      'V Nastaveniach si zvolíš dĺžku pauzy medzi položkami: krátka, stredná alebo dlhá.'
+    ]
+  },
+  {
     version: '1.3.0',
     date: '2026-12-11',
     changes: [

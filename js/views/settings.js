@@ -6,7 +6,7 @@ import { categoryOf, DEFAULT_ORDER } from '../categories.js';
 import { CHANGELOG } from '../changelog.js';
 import { icon, toast, confirmDialog } from '../ui.js';
 import { escapeHtml, normalize, relativeTime } from '../util.js';
-import { MODES, getVoiceMode, setVoiceMode, voiceSupported } from '../voice.js';
+import { MODES, PAUSES, getVoiceMode, setVoiceMode, getVoicePause, setVoicePause, voiceSupported } from '../voice.js';
 
 const STATUS_TEXT = {
   ok: 'Všetko je synchronizované.',
@@ -68,7 +68,7 @@ export function mountSettings(root, ctx) {
       <section class="card" id="voice-card">
         <h2 class="card-title">Hlasové zadávanie</h2>
         ${voiceSupported() ? `
-          <p class="card-help">Ťukni na mikrofón vedľa poľa na pridanie a povedz napr. „mlieko, dva rožky, kilo jabĺk a šampón“. Potrebuje internet. Nastavenie platí pre toto zariadenie.</p>
+          <p class="card-help">Ťukni na mikrofón a diktuj položky s krátkou pauzou medzi nimi: „chlieb … šunka … syr … paradajky“. Funguje aj „mlieko, dva rožky a chlieb“. Po chvíli ticha alebo ďalšom ťuku na mikrofón sa počúvanie ukončí. Potrebuje internet. Nastavenia platia pre toto zariadenie.</p>
           <div class="voice-mode" role="radiogroup" aria-label="Režim hlasového zadávania">
             ${Object.entries({
               review: 'Ukáže rozpoznané položky, opravíš ich a potvrdíš.',
@@ -78,6 +78,17 @@ export function mountSettings(root, ctx) {
                 <input type="radio" name="voice-mode" value="${k}" ${getVoiceMode() === k ? 'checked' : ''}>
                 <span><b>${escapeHtml(MODES[k])}</b><small>${escapeHtml(help)}</small></span>
               </label>`).join('')}
+          </div>
+          <div class="field">
+            <span class="field-label">Pauza medzi položkami</span>
+            <div class="seg" role="radiogroup" aria-label="Pauza medzi položkami">
+              ${Object.entries(PAUSES).map(([k, [label, ms]]) => `
+                <label class="seg-opt">
+                  <input type="radio" name="voice-pause" value="${k}" ${getVoicePause() === k ? 'checked' : ''}>
+                  <span>${escapeHtml(label)}<small>${(ms / 1000).toLocaleString('sk-SK')} s</small></span>
+                </label>`).join('')}
+            </div>
+            <p class="card-help voice-pause-help">Ak ti appka delí jednu položku na dve (napr. „mlieko“ a „polotučné“), zvoľ dlhšiu pauzu. Ak spája viac položiek do jednej, kratšiu.</p>
           </div>` : `
           <p class="card-help">Tento prehliadač hlasové zadávanie nepodporuje. Funguje v Chrome na Androide aj na počítači.</p>`}
       </section>
@@ -137,6 +148,11 @@ export function mountSettings(root, ctx) {
     if (ok) ctx.logout();
   });
   $('#voice-card').addEventListener('change', e => {
+    if (e.target.name === 'voice-pause') {
+      setVoicePause(e.target.value);
+      toast(`Pauza medzi položkami: ${PAUSES[e.target.value][0].toLowerCase()}`, { type: 'success' });
+      return;
+    }
     if (e.target.name !== 'voice-mode') return;
     setVoiceMode(e.target.value);
     toast(`Hlasové zadávanie: ${MODES[e.target.value]}`, { type: 'success' });

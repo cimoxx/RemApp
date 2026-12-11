@@ -236,7 +236,7 @@ export function mountList(root, ctx, listId) {
     micBtn.classList.toggle('is-listening', on);
     micBtn.setAttribute('aria-pressed', String(on));
     micBtn.setAttribute('aria-label', on ? 'Ukončiť počúvanie' : 'Hlasové zadávanie');
-    input.placeholder = on ? 'Počúvam… napr. „mlieko, dva rožky a chlieb“' : placeholder;
+    input.placeholder = on ? 'Počúvam… medzi položkami krátka pauza' : placeholder;
   }
 
   async function startVoice() {

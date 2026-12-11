@@ -100,3 +100,30 @@ test('hlas: iný pád sa spáruje s históriou', () => {
   assert.equal(resolveName('mlieko', m), 'mlieko', 'iný počet slov sa nepáruje');
   assert.equal(resolveName('syra', m), 'syra');
 });
+
+import { PauseSegmenter, assembleResults } from '../js/voice.js';
+
+test('hlas: pauza medzi slovami rozdelí položky', () => {
+  const s = new PauseSegmenter(700);
+  // diktovanie: „chleba“ … pauza … „šunka“ … „syr“ … „paradajky“ „paprika“ bez pauzy medzi poslednými
+  const steps = [[0, 'chle'], [150, 'chleba'], [1100, 'chleba šun'], [1250, 'chleba šunka'], [2200, 'chleba šunka sír'],
+    [3200, 'chleba šunka sír para'], [3350, 'chleba šunka sír paradajky'], [4300, 'chleba šunka sír paradajky paprika']];
+  for (const [t, text] of steps) s.update(text, t);
+  const out = s.apply('chleba šunka sír paradajky paprika');
+  assert.equal(out, 'chleba, šunka, sír, paradajky, paprika');
+  assert.deepEqual(parseSpoken(out).map(x => x.name), ['chleba', 'šunka', 'sír', 'paradajky', 'paprika']);
+});
+
+test('hlas: bez pauzy ostanú slová spolu, revízia textu nepridá falošné delenie', () => {
+  const s = new PauseSegmenter(700);
+  for (const [t, text] of [[0, 'mlieko'], [200, 'mlieko polo'], [400, 'mlieko polotučné']]) s.update(text, t);
+  assert.equal(s.apply('mlieko polotučné'), 'mlieko polotučné');
+  s.update('mlieko', 2000); // rozpoznávač text skrátil
+  s.update('mlieko polotučné', 2100);
+  assert.equal(s.apply('mlieko polotučné'), 'mlieko polotučné');
+});
+
+test('hlas: kumulatívne výsledky z Androidu sa nezdvoja', () => {
+  assert.deepEqual(assembleResults(['chleba', 'chleba šunka', 'syr']), ['chleba šunka', 'syr']);
+  assert.deepEqual(assembleResults(['chleba šunka', 'chleba', '']), ['chleba šunka']);
+});

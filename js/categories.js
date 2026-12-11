@@ -44,7 +44,7 @@ const KEYWORDS = {
   pecivo: ['chlieb', 'chleb', 'rozk', 'rozok', 'bagel', 'baget', 'croissant', 'kroasan', 'pecivo', 'vianock', 'buchta',
     'buchty', 'kolac', 'toastov', 'zeml', 'kaiserk', 'pagac', 'osie hniezd', 'tortil', 'lepenk', 'stangl', 'pletenk', 'donut',
     'muffin', 'strudl', 'langos', 'babovk', 'knedl', 'chlebik'],
-  mliecne: ['mliek', 'mlieko', 'jogurt', 'syr', 'syry', 'tvaroh', 'smotan', 'maslo', 'bryndz', 'kefir', 'acidk', 'zakys',
+  mliecne: ['mliek', 'mlieko', 'jogurt', 'syr', 'syry', 'sir', 'syra', 'tvaroh', 'smotan', 'maslo', 'bryndz', 'kefir', 'acidk', 'zakys',
     'mozzarell', 'parmez', 'eidam', 'gouda', 'niva', 'hermelin', 'cottage', 'mascarpon', 'ricott', 'feta', 'halloumi', 'vajc',
     'vajic', 'puding', 'skyr', 'lucin', 'termix', 'ostiepok', 'korbacik', 'parenic', 'mliecn', 'ayran', 'cmar'],
   maso: ['maso', 'masa', 'kurac', 'kuraci', 'kurca', 'bravc', 'hovadz', 'teleci', 'jahnac', 'mlete', 'mleteho', 'salam',

@@ -95,32 +95,137 @@ export function resolveName(name, merged) {
   return best ? best.displayName : name;
 }
 
+/* ------------------------------------------------------------ PAUZY */
+
+const PAUSE_KEY = 'remapp_voice_pause';
+export const PAUSES = { short: ['Krátka', 600], medium: ['Stredná', 900], long: ['Dlhá', 1300] };
+
+export function getVoicePause() {
+  try {
+    const p = localStorage.getItem(PAUSE_KEY);
+    return p in PAUSES ? p : 'medium';
+  } catch (_) {
+    return 'medium';
+  }
+}
+
+export function setVoicePause(p) {
+  try {
+    localStorage.setItem(PAUSE_KEY, p in PAUSES ? p : 'medium');
+  } catch (_) { /* ostane predvolené */ }
+}
+
+const words = text => String(text || '').trim().split(/\s+/).filter(Boolean);
+
 /**
- * Spustí počúvanie. onInterim(text) dostáva priebežný text, vráti Promise s výsledným textom.
- * Objekt má stop() na predčasné ukončenie.
+ * Zloží výsledky rozpoznávania do častí. Chrome na Androide ich v nepretržitom režime
+ * niekedy posiela kumulatívne („chleba“, „chleba šunka“) – také sa nahradia, nie zdvoja.
  */
-export function listen({ onInterim } = {}) {
+export function assembleResults(transcripts) {
+  const parts = [];
+  for (const raw of transcripts) {
+    const t = String(raw || '').trim();
+    if (!t) continue;
+    const last = parts[parts.length - 1];
+    if (last && normalize(t).startsWith(normalize(last))) parts[parts.length - 1] = t;
+    else if (last && normalize(last).startsWith(normalize(t))) continue;
+    else parts.push(t);
+  }
+  return parts;
+}
+
+/**
+ * Sleduje, kedy pribúdajú slová. Keď medzi zmenami textu uplynie aspoň `pauseMs`,
+ * nasledujúce slovo začína novú položku. apply(text) vloží čiarky na miesta páuz.
+ */
+export class PauseSegmenter {
+  constructor(pauseMs = PAUSES.medium[1]) {
+    this.pauseMs = pauseMs;
+    this.breaks = new Set();
+    this.lastText = '';
+    this.lastCount = 0;
+    this.lastAt = 0;
+  }
+
+  update(text, now) {
+    const t = String(text || '').trim();
+    if (t === this.lastText) return;
+    const count = words(t).length;
+    if (count > this.lastCount && this.lastCount > 0 && now - this.lastAt >= this.pauseMs) this.breaks.add(this.lastCount);
+    if (count < this.lastCount) for (const b of [...this.breaks]) if (b >= count) this.breaks.delete(b);
+    this.lastText = t;
+    this.lastCount = count;
+    this.lastAt = now;
+  }
+
+  addBreak(wordIndex) {
+    if (wordIndex > 0) this.breaks.add(wordIndex);
+  }
+
+  apply(text) {
+    return words(text).map((w, i) => (i === 0 ? '' : this.breaks.has(i) ? ', ' : ' ') + w).join('');
+  }
+}
+
+/**
+ * Spustí nepretržité počúvanie. onInterim(text) dostáva priebežný text už s čiarkami
+ * medzi položkami. Počúvanie skončí ťukom (stop) alebo po chvíli ticha.
+ * Vráti { promise (výsledný text s čiarkami), stop, abort }.
+ */
+export function listen({ onInterim, pauseMs = PAUSES[getVoicePause()][1], silenceMs = 2500, startTimeoutMs = 8000 } = {}) {
   const rec = new Recognition();
   rec.lang = 'sk-SK';
   rec.interimResults = true;
-  rec.continuous = false;
+  rec.continuous = true;
   rec.maxAlternatives = 1;
-  let finalText = '';
+  const seg = new PauseSegmenter(pauseMs);
+  let full = '';
+  let timer = null;
+  let ended = false;
+
+  const arm = ms => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (!ended) rec.stop(); }, ms);
+  };
+
   const promise = new Promise((resolve, reject) => {
     rec.onresult = e => {
-      let interim = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finalText += r[0].transcript + ' ';
-        else interim += r[0].transcript;
-      }
-      onInterim && onInterim((finalText + interim).trim());
+      const parts = assembleResults([...e.results].map(r => r[0].transcript));
+      full = parts.join(' ');
+      // Hranica medzi samostatnými výsledkami je tiež pauza.
+      let n = 0;
+      parts.forEach((p, i) => {
+        if (i > 0) seg.addBreak(n);
+        n += words(p).length;
+      });
+      seg.update(full, Date.now());
+      onInterim && onInterim(seg.apply(full));
+      arm(silenceMs);
     };
-    rec.onerror = e => reject(new Error(errorText(e.error)));
-    rec.onend = () => resolve(finalText.trim());
+    rec.onerror = e => {
+      ended = true;
+      clearTimeout(timer);
+      // Ak už niečo zaznelo, chyba na konci (napr. no-speech) nevadí.
+      if (full && e.error !== 'not-allowed') resolve(seg.apply(full));
+      else reject(new Error(errorText(e.error)));
+    };
+    rec.onend = () => {
+      ended = true;
+      clearTimeout(timer);
+      resolve(seg.apply(full));
+    };
   });
   rec.start();
-  return { promise, stop: () => rec.stop(), abort: () => rec.abort() };
+  arm(startTimeoutMs);
+  return {
+    promise,
+    stop: () => rec.stop(),
+    abort: () => {
+      ended = true;
+      clearTimeout(timer);
+      rec.abort();
+    }
+  };
 }
 
 function errorText(code) {
