@@ -448,7 +448,8 @@ html.locked .app { visibility: hidden; }
 .item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 3px 0; }
 .item-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .item-name { font-weight: 700; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; min-width: 0; }
-.item-cat { flex-shrink: 0; font-size: 16px; line-height: 1; }
+/* ikona oddelenia úplne vpravo (miesto, kde bývala ceruzka) */
+.item-cat { flex-shrink: 0; width: 36px; text-align: center; font-size: 18px; line-height: 1; margin-right: -6px; }
 .is-checked .item-cat { opacity: 0.45; filter: grayscale(0.6); }
 .item-note { font-size: 12.5px; font-weight: 600; color: var(--text-dim); overflow-wrap: anywhere; }
 .item-qty {

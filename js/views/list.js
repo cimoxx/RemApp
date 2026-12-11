@@ -147,11 +147,11 @@ export function mountList(root, ctx, listId) {
           <span class="item-main">
             <span class="item-title">
               <span class="item-name">${escapeHtml(it.name)}</span>
-              <span class="item-cat" title="${escapeHtml(c.label)}" aria-hidden="true">${c.emoji}</span>
             </span>
             ${meta ? `<span class="item-note">${meta}</span>` : ''}
           </span>
           ${it.qty ? `<span class="item-qty">${escapeHtml(it.qty)}</span>` : ''}
+          <span class="item-cat" title="${escapeHtml(c.label)}" aria-hidden="true">${c.emoji}</span>
         </div>
       </div>`;
   }

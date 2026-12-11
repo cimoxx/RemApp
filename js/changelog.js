@@ -1,6 +1,13 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.2.1',
+    date: '2026-12-11',
+    changes: [
+      'Ikona oddelenia je pri položke úplne vpravo (tam, kde bývala ceruzka), za množstvom.'
+    ]
+  },
+  {
     version: '1.2.0',
     date: '2026-12-11',
     changes: [

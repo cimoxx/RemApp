@@ -136,7 +136,7 @@ try {
   step('A: položky sú zoskupené podľa oddelení, množstvo z „2 rožky“');
 
   // Potiahnutie doprava = kúpené (s animáciou), ikona oddelenia je vpravo od názvu.
-  assert.equal(await a.page.textContent('.item-row:has-text("Mlieko") .item-title .item-cat'), '🥛');
+  assert.equal(await a.page.textContent('.item-row:has-text("Mlieko") .item-content > .item-cat:last-child'), '🥛');
   const mbox = await a.page.locator('.item-row:has-text("Mlieko") .item-content').boundingBox();
   await a.page.mouse.move(mbox.x + 40, mbox.y + mbox.height / 2);
   await a.page.mouse.down();
