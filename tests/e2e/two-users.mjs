@@ -183,6 +183,23 @@ try {
   await synced(a.page);
   await shot(a.page, '02-list-light');
 
+  // Potiahnutie nadol = obnovenie (synchronizácia + toast „Aktuálne“)
+  {
+    const cdp = await a.ctx.newCDPSession(a.page);
+    const top = await a.page.locator('#items').boundingBox();
+    const x = top.x + top.width / 2, y = top.y + 20;
+    const before = a.bodies.length;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 12; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + i * 20 }] });
+      if (i === 12) await a.page.screenshot({ path: path.join(SHOTS, '02b-pull-to-refresh.png') });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await a.page.waitForSelector('.toast:has-text("Aktuálne")');
+    assert.ok(a.bodies.length > before, 'potiahnutie nadol spustilo synchronizáciu');
+    step('A: potiahnutie nadol obnovilo zoznam');
+  }
+
   await a.page.click('[data-act=back]');
   await a.page.click('[data-act=new]');
   await a.page.fill('[name=name]', 'Darček');

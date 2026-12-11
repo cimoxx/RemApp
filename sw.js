@@ -27,6 +27,7 @@ const SHELL = [
   './js/api.js',
   './js/auth.js',
   './js/sync.js',
+  './js/pull-refresh.js',
   './js/ui.js',
   './js/views/home.js',
   './js/views/list.js',

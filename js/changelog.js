@@ -7,6 +7,7 @@ export const CHANGELOG = [
       'Nové ovládanie položiek: ťuk na položku otvorí úpravu, potiahnutie doprava ju označí ako kúpenú (s jemnou animáciou), potiahnutie doľava ju zmaže.',
       'Ťuk na krúžok vľavo položku tiež odškrtne alebo vráti do zoznamu.',
       'Ikona oddelenia je pri každej položke vpravo od názvu. Ceruzka na úpravu zmizla, už ju netreba.',
+      'Potiahnutím nadol (keď si úplne hore) sa appka obnoví: stiahne zmeny a ak je nová verzia, rovno ju načíta.',
       'Kompaktnejší zoznam: položky sú stále zoskupené podľa oddelení, ale bez nadpisov a s nižšími riadkami, takže sa ich na obrazovku zmestí viac.'
     ]
   },

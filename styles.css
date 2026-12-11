@@ -310,6 +310,39 @@ html.locked .app { visibility: hidden; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ------------------------------------------------------------ PULL TO REFRESH */
+
+.ptr {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 58px);
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, calc(var(--ptr, 0px) - 46px));
+}
+.ptr.is-visible { opacity: 1; }
+.ptr.is-returning { transition: transform 0.22s ease, opacity 0.22s ease; }
+.ptr-bubble {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+  color: var(--text-dim);
+  transform: rotate(var(--ptr-rot, 0deg));
+  transition: background 0.15s, color 0.15s;
+}
+.ptr.is-armed .ptr-bubble { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ptr.is-busy .ptr-bubble { color: var(--accent-strong); animation: spin 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .ptr-bubble { transform: none; }
+  .ptr.is-busy .ptr-bubble { animation: none; }
+}
+
 /* ------------------------------------------------------------ ITEMS */
 
 .group { margin-bottom: 10px; }

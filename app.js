@@ -11,6 +11,7 @@ import { closeAllSheets, toast } from './js/ui.js';
 import { mountHome } from './js/views/home.js';
 import { mountList } from './js/views/list.js';
 import { mountSettings } from './js/views/settings.js';
+import { initPullToRefresh } from './js/pull-refresh.js';
 
 const html = document.documentElement;
 const viewEl = document.getElementById('view');
@@ -197,11 +198,35 @@ document.addEventListener('visibilitychange', () => {
 
 /* ------------------------------------------------------------ SERVICE WORKER */
 
+let swReg = null;
+let updateRequested = false;
+const applyUpdate = worker => {
+  updateRequested = true;
+  worker.postMessage('SKIP_WAITING');
+};
+
+/** Potiahnutie nadol: synchronizácia + kontrola novej verzie appky (ak je, rovno sa načíta). */
+async function refreshAll() {
+  const checkUpdate = swReg ? swReg.update().catch(() => {}) : Promise.resolve();
+  if (session) await sync.syncNow();
+  await checkUpdate;
+  const waiting = swReg && swReg.waiting;
+  if (waiting && navigator.serviceWorker.controller) {
+    toast('Načítavam novú verziu…');
+    applyUpdate(waiting);
+    return;
+  }
+  const s = sync.getStatus();
+  if (!session) return;
+  if (s.state === 'offline') toast('Si offline. Zmeny sa odošlú po pripojení.');
+  else if (s.state === 'error') toast(s.message || 'Synchronizácia zlyhala.', { type: 'error' });
+  else toast('Aktuálne', { type: 'success', duration: 1200 });
+}
+
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   navigator.serviceWorker.addEventListener('message', onWorkerMessage);
   let reloading = false;
-  let updateRequested = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!updateRequested || reloading) return;
     reloading = true;
@@ -210,12 +235,10 @@ function registerServiceWorker() {
   const banner = document.getElementById('update-banner');
   const offer = worker => {
     banner.hidden = false;
-    banner.querySelector('button').onclick = () => {
-      updateRequested = true;
-      worker.postMessage('SKIP_WAITING');
-    };
+    banner.querySelector('button').onclick = () => applyUpdate(worker);
   };
   navigator.serviceWorker.register('./sw.js').then(reg => {
+    swReg = reg;
     if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
@@ -234,6 +257,7 @@ function registerServiceWorker() {
 async function boot() {
   window.__remappBooted = true; // poistka v js/boot-guard.js: moduly sa načítali
   registerServiceWorker();
+  initPullToRefresh(viewEl, refreshAll);
   document.getElementById('app-version').textContent = `v${self.APP_VERSION}`;
   try {
     await db.open();
