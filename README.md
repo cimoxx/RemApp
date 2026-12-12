@@ -200,6 +200,10 @@ Obnova prepíše hárky Lists, Items, History a Prefs (Devices a Queue ostanú),
 
 Nový stĺpec `Lists.extra` (JSON: `tripType` = typ dovolenky, `people` = kto ide), typ zoznamu `packing` a v `Items.extra` pole `pcat` (typ veci). Vlož nový `Code.gs` a **nasaď novú verziu**. Hlavičku doplní skript sám.
 
+### 6f. Aktualizácia na backend v1.6 (skupiny a archív)
+
+Nové kľúče Prefs `listGroups` (vlastné skupiny zoznamov) a `archived` (archivované zoznamy), limit hodnoty Prefs 20 000 znakov. Vlož nový `Code.gs` a **nasaď novú verziu** – bez toho sa skupiny a archív neuložia na server a po úplnej synchronizácii zmiznú.
+
 ### 7. Push notifikácie (Firebase Cloud Messaging)
 
 Bez tohto kroku appka funguje normálne, len neposiela upozornenia.

@@ -1198,3 +1198,34 @@ html.locked .auth-screen { display: flex; }
 .imp-name { font-weight: 700; flex-shrink: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imp-meta { color: var(--text-dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-body > .card-help:first-child { margin: 0 0 6px; }
+
+/* Prehľad: záložky (typ + skupiny + archív), vyhľadávanie */
+.home-search { padding: 0 16px 8px; }
+.home-search[hidden] { display: none; }
+.home-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin: 0 -16px 10px;
+  padding: 2px 16px 4px;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+.home-tabs::-webkit-scrollbar { display: none; }
+.tab-chip { flex-shrink: 0; scroll-snap-align: start; white-space: nowrap; }
+.tab-count { font-size: 11.5px; font-weight: 800; opacity: 0.65; font-variant-numeric: tabular-nums; }
+.tab-add { border-style: dashed; color: var(--text-dim); }
+.group-bar { display: flex; gap: 16px; margin: -2px 4px 10px; }
+.section-head-tight { margin-top: -4px; }
+.archive-help { margin: 0 4px 10px; }
+.list-card { position: relative; }
+.card-side-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--accent-strong); }
+.list-card.is-archived .list-card-main { padding-right: 56px; opacity: 0.85; }
+.search-results { display: grid; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 14px; }
+.search-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 48px; padding: 10px 14px; border: 0; background: transparent; color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+.search-row + .search-row { border-top: 1px solid var(--border); }
+.search-row:active { background: var(--bg-soft); }
+.search-name { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-name.is-done { text-decoration: line-through; color: var(--text-dim); }
+.search-qty { font-weight: 600; color: var(--text-dim); font-size: 13px; }
+.search-where { flex-shrink: 0; font-size: 12.5px; font-weight: 600; color: var(--text-dim); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

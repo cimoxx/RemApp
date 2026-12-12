@@ -83,7 +83,8 @@ export function mountList(root, ctx, listId) {
   $('[data-act=back]').addEventListener('click', () => ctx.back());
   $('[data-act=settings]').addEventListener('click', () => openListSettings(listId, {
     onDeleted: () => ctx.navigate('#/', { replace: true }),
-    onDuplicated: copy => ctx.navigate(`#/list/${copy.id}`)
+    onDuplicated: copy => ctx.navigate(`#/list/${copy.id}`),
+    onArchived: () => ctx.navigate('#/', { replace: true })
   }));
   keepFocus($('.add-btn'));
   keepFocus(suggestEl);

@@ -588,6 +588,63 @@ try {
     step('Import z Excelu: vloženie do poľa (hlavička, stĺpce, množstvo, oddelenie) a do balenia s novou osobou');
   }
 
+  // ---------------------------------------------------------------- záložky, skupiny, archív, vyhľadávanie
+  {
+    await a.page.goto(BASE + '#/');
+    await a.page.waitForSelector('.home-tabs [data-tab="all"]');
+    const tabs = await a.page.$$eval('.home-tabs .tab-chip', t => t.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
+    assert.ok(tabs.some(t => /^🎁 Darčeky 1$/.test(t)), tabs.join(' | '));
+    assert.ok(tabs.some(t => /^🧳 Balenie 3$/.test(t)), tabs.join(' | '));
+    await a.page.click('.home-tabs [data-tab="kind:gifts"]');
+    assert.deepEqual(await a.page.$$eval('.list-card .list-name', n => n.map(x => x.textContent.trim())), ['🎁 Vianoce']);
+    // nová skupina a priradenie zoznamu
+    await a.page.click('.home-tabs [data-act=new-group]');
+    await a.page.waitForSelector('.sheet [name=name]');
+    await sleep(450);
+    await a.page.fill('.sheet [name=name]', 'Dovolenky');
+    await a.page.click('.sheet button[type=submit]');
+    await a.page.waitForSelector('.home-tabs .tab-chip.is-on:has-text("Dovolenky")');
+    await a.page.waitForSelector('.state-title:has-text("Skupina je prázdna")');
+    await a.page.click('.home-tabs [data-tab="all"]');
+    await a.page.click('.list-card:has-text("Grécko") [data-act=open]');
+    await a.page.click('[data-act=settings]');
+    await a.page.waitForSelector('.sheet [name=group]');
+    await sleep(450);
+    await a.page.selectOption('.sheet [name=group]', { label: 'Dovolenky' });
+    await a.page.click('.sheet button[type=submit]');
+    await a.page.waitForSelector('.overlay', { state: 'detached' });
+    // archivovať kópiu
+    await a.page.goto(BASE + '#/');
+    await a.page.click('.list-card:has-text("Chorvátsko – kópia") [data-act=open]');
+    await a.page.click('[data-act=settings]');
+    await a.page.click('.sheet [data-act=archive]');
+    await a.page.waitForSelector('.toast:has-text("Zoznam je v archíve")');
+    await a.page.waitForSelector('.home-tabs');
+    assert.equal(await a.page.$('.list-card:has-text("Chorvátsko – kópia")'), null, 'archivovaný zmizol z Všetko');
+    await a.page.click('.home-tabs .tab-chip:has-text("Dovolenky")');
+    assert.deepEqual(await a.page.$$eval('.list-card .list-name', n => n.map(x => x.textContent.trim())), ['🏖️ Grécko']);
+    await a.page.click('.home-tabs [data-tab="archive"]');
+    await a.page.waitForSelector('.list-card.is-archived:has-text("Chorvátsko – kópia")');
+    await shot(a.page, '22-archive');
+    // vyhľadávanie naprieč zoznamami (aj v archíve)
+    await a.page.click('[data-act=search]');
+    await a.page.fill('#home-search', 'kniha');
+    await a.page.waitForSelector('.search-row');
+    const where = await a.page.$$eval('.search-row .search-where', w => w.map(x => x.textContent));
+    assert.ok(where.some(w => /Chorvátsko – kópia · archív/.test(w)), where.join(' | '));
+    await shot(a.page, '23-search');
+    await a.page.click('.search-row:has-text("Grécko")');
+    await a.page.waitForSelector('#lt-name:has-text("Grécko")');
+    // späť: vrátiť z archívu, záložka Všetko
+    await a.page.goto(BASE + '#/');
+    await a.page.click('.home-tabs [data-tab="archive"]');
+    await a.page.click('.list-card:has-text("Chorvátsko – kópia") [data-act=unarchive]');
+    await a.page.waitForSelector('.toast:has-text("späť v prehľade")');
+    await a.page.click('.home-tabs [data-tab="all"]');
+    await a.page.waitForSelector('.list-card:has-text("Chorvátsko – kópia")');
+    step('Prehľad: záložky podľa typu, vlastná skupina, archív a vyhľadávanie v zoznamoch aj položkách');
+  }
+
   // ---------------------------------------------------------------- skratky na ikone a zdieľanie do appky
   {
     await a.page.goto(BASE + '#/last');

@@ -4,6 +4,7 @@ import { openSheet, confirmDialog, toast, undoToast, icon } from '../ui.js';
 import { escapeHtml } from '../util.js';
 import * as hidden from '../hidden.js';
 import { openImportSheet } from './import.js';
+import * as org from '../organize.js';
 import { KINDS, TRIP_TYPES, listExtra } from '../kinds.js';
 
 const SHARE_HELP_ON = 'Zoznam aj jeho položky vidí a upravuje aj partner.';
@@ -113,7 +114,7 @@ export function openListForm({ onCreated } = {}) {
   });
 }
 
-export function openListSettings(listId, { onDeleted, onDuplicated } = {}) {
+export function openListSettings(listId, { onDeleted, onDuplicated, onArchived } = {}) {
   const l = store.getList(listId);
   if (!l) return;
   const owner = store.isOwner(l);
@@ -130,6 +131,16 @@ export function openListSettings(listId, { onDeleted, onDuplicated } = {}) {
           <div class="info-row">${icon('users')}<span>Zdieľaný zoznam. Vlastník: <b>${escapeHtml(l.owner)}</b>. Zdieľanie môže vypnúť iba vlastník.</span></div>`}
         ${kindPicker(l.kind || '')}
         ${packingFields(l)}
+        <label class="field">
+          <span class="field-label">Skupina</span>
+          <select class="input" name="group">
+            <option value="">Bez skupiny</option>
+            ${org.groups().map(g => `<option value="${escapeHtml(g.id)}" ${org.groupOf(listId) === g.id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('')}
+            <option value="__new">+ Nová skupina…</option>
+          </select>
+          <input class="input" name="newGroup" maxlength="30" placeholder="Názov novej skupiny, napr. Rodina" autocomplete="off" hidden>
+          <span class="toggle-help">Skupiny vidíš v prehľade ako záložky. Každý si ich nastavuje sám.</span>
+        </label>
         <label class="toggle-row">
           <span class="toggle-text">
             <span class="toggle-label">Skryť zoznam</span>
@@ -143,15 +154,24 @@ export function openListSettings(listId, { onDeleted, onDuplicated } = {}) {
         ${hasChecked && l.kind === 'packing' ? `<button type="button" class="btn btn-ghost btn-block" data-act="unpack">${icon('refresh')}<span>Odznačiť všetko (baliť znova)</span></button>` : ''}
         ${hasChecked ? `<button type="button" class="btn btn-ghost btn-block" data-act="clear">${icon('check')}<span>Vymazať odškrtnuté</span></button>` : ''}
         <button type="button" class="btn btn-ghost btn-block" data-act="import">${icon('download')}<span>Vložiť z Excelu</span></button>
+        <button type="button" class="btn btn-ghost btn-block" data-act="archive">${icon(org.isArchived(listId) ? 'unarchive' : 'archive')}<span>${org.isArchived(listId) ? 'Vrátiť z archívu' : 'Archivovať zoznam'}</span></button>
         <button type="button" class="btn btn-ghost btn-block" data-act="duplicate">${icon('plus')}<span>${l.kind === 'packing' ? 'Kopírovať na ďalšiu dovolenku' : 'Vytvoriť kópiu zoznamu'}</span></button>
         <button type="button" class="btn btn-danger-ghost btn-block" data-act="delete">${icon('trash')}<span>Zmazať zoznam</span></button>
       </div>`
   });
   wireHelp(s.root);
   const form = s.root.querySelector('[data-form]');
+  form.group.addEventListener('change', () => {
+    form.newGroup.hidden = form.group.value !== '__new';
+    if (!form.newGroup.hidden) form.newGroup.focus();
+  });
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
+    // skupina: existujúca, nová alebo žiadna
+    let gid = form.group.value;
+    if (gid === '__new') gid = form.newGroup.value.trim() ? await org.createGroup(form.newGroup.value) : org.groupOf(listId);
+    if (gid !== org.groupOf(listId)) await org.setListGroup(listId, gid);
     const patch = { name: form.name.value.trim() || l.name, kind: form.kind.value };
     if (patch.kind === 'packing') patch.extra = readPacking(form);
     if (owner) patch.shared = form.shared.checked;
@@ -180,6 +200,15 @@ export function openListSettings(listId, { onDeleted, onDuplicated } = {}) {
     const n = await store.uncheckAll(listId);
     await s.close();
     toast(`Odznačené: ${n}. Môžeš baliť znova.`, { type: 'success' });
+  });
+  s.root.querySelector('[data-act=archive]').addEventListener('click', async () => {
+    const on = !org.isArchived(listId);
+    await org.setArchived(listId, on);
+    await s.close();
+    if (on) {
+      toast('Zoznam je v archíve. Nájdeš ho v prehľade v záložke Archív.', { type: 'success' });
+      if (onArchived) onArchived();
+    } else toast('Zoznam je späť v prehľade.', { type: 'success' });
   });
   s.root.querySelector('[data-act=import]').addEventListener('click', async () => {
     await s.close();

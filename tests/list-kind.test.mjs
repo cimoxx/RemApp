@@ -107,3 +107,14 @@ test('balenie: typ dovolenky a osoby na zozname, typ veci na položke', () => {
   sync(tb, { lists: [{ ...old, name: 'Chorvátsko 2027', updatedAt: T + 90_000 }] });
   assert.equal(JSON.parse(sync(ta).lists.find(x => x.id === L.id).extra).tripType, 'sea');
 });
+
+test('skupiny a archív sa ukladajú do Prefs (každý svoje)', () => {
+  const { ta, tb, sync } = setup();
+  const big = JSON.stringify({ groups: [{ id: 'g1', name: 'Rodina' }], map: Object.fromEntries(Array.from({ length: 150 }, (_, i) => [crypto.randomUUID(), 'g1'])) });
+  assert.ok(big.length > 5000, 'väčšie ako starý limit');
+  sync(ta, { prefs: [{ key: 'listGroups', value: big, updatedAt: T }, { key: 'archived', value: '["x"]', updatedAt: T }] });
+  const mine = sync(ta).prefs;
+  assert.equal(mine.find(p => p.key === 'listGroups').value, big);
+  assert.equal(mine.find(p => p.key === 'archived').value, '["x"]');
+  assert.equal(sync(tb).prefs.filter(p => p.key === 'archived').length, 0, 'partner ich nevidí');
+});

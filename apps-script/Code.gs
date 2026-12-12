@@ -21,7 +21,7 @@
  * prístup okamžite. UrlFetch (tokeninfo) sa volá iba pri prihlásení.
  */
 
-const BACKEND_VERSION = '1.5.0';
+const BACKEND_VERSION = '1.6.0';
 // Zvýš pri pridaní stĺpca do SCHEMA: ensureSchema_() potom raz doplní hlavičky v existujúcich hárkoch.
 const SCHEMA_VERSION = '4';
 const SESSION_DAYS = 30;
@@ -53,7 +53,8 @@ const KEY_OF = {
 const BOOL_COLS = { shared: 1, deleted: 1, checked: 1, enabled: 1 };
 const NUM_COLS = { createdAt: 1, updatedAt: 1, sharedChangedAt: 1, serverAt: 1, checkedAt: 1, order: 1, count: 1, lastUsedAt: 1, lastSeenAt: 1 };
 const CATEGORIES = ['ovocie', 'pecivo', 'mliecne', 'maso', 'mrazene', 'trvanlive', 'napoje', 'drogeria', 'domacnost', 'ine'];
-const PREF_KEYS = { categoryOrder: 1, listOrder: 1, notify: 1, profile: 1, hiddenLists: 1, hidePin: 1 };
+// listGroups = vlastné skupiny zoznamov, archived = archivované zoznamy (každý má svoje)
+const PREF_KEYS = { categoryOrder: 1, listOrder: 1, notify: 1, profile: 1, hiddenLists: 1, hidePin: 1, listGroups: 1, archived: 1 };
 const SHARED_OWNER = '*';
 
 /* ------------------------------------------------------------------ HTTP */
@@ -632,7 +633,7 @@ function applyPrefs_(db, ctx, changes) {
     const upd = clampTs_(c.updatedAt, ctx.now);
     const ex = tget_(db.Prefs, ctx.email + '|' + key);
     if (ex && upd <= ex.updatedAt) return;
-    tput_(db.Prefs, { owner: ctx.email, key: key, value: str_(c.value, 5000), updatedAt: upd, serverAt: ctx.now });
+    tput_(db.Prefs, { owner: ctx.email, key: key, value: str_(c.value, 20000), updatedAt: upd, serverAt: ctx.now });
   });
 }
 

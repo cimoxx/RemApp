@@ -1,6 +1,17 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.13.0',
+    date: '2026-12-12',
+    changes: [
+      'Prehľad so záložkami: Všetko, podľa typu (Nákup, Darčeky, Balenie…) a tvoje vlastné skupiny. Každá záložka ukazuje počet zoznamov.',
+      'Vlastné skupiny: „+ Skupina“ v riadku záložiek, zoznam do nej priradíš v jeho nastaveniach (⋮ → Skupina). Skupinu premenuješ alebo zmažeš pod záložkou.',
+      'Archív: zoznam, ktorý už nepotrebuješ, archivuj v jeho nastaveniach. Zmizne z prehľadu a nájdeš ho v záložke Archív, odkiaľ ho jedným ťuknutím vrátiš.',
+      'Vyhľadávanie (lupa hore): hľadá v názvoch zoznamov aj položiek, aj v archíve. Ťuknutím na výsledok otvoríš zoznam.',
+      'Skupiny a archív si nastavuje každý sám, partnerovi sa nič nemení.'
+    ]
+  },
+  {
     version: '1.12.0',
     date: '2026-12-12',
     changes: [
