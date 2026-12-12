@@ -186,6 +186,16 @@ Nové stĺpce `Items.createdBy` a `Items.extra` (JSON s poľami podľa typu: pre
 
 **Skratky a zdieľanie:** `manifest.json` má `shortcuts` (`#/last`, `#/last/voice`, `#/new`) a `share_target` (GET `?title=&text=&url=`). Prejavia sa až po preinštalovaní appky na ploche (Android) – odstráň ikonu a pridaj RemApp znova.
 
+### 6d. Aktualizácia na backend v1.4 (online zálohy)
+
+Zálohy sú kópie celej tabuľky v Google Drive vlastníka skriptu, v priečinku **RemApp zálohy**. Spravuje ich iba správca: Script Property `ADMIN_EMAIL`, inak **prvý email v `ALLOWED_EMAILS`**.
+
+1. Vlož nový `Code.gs` a ulož.
+2. Spusti **`setup()`** a potvrď nové oprávnenie (**Google Drive**). Vytvorí priečinok a denný trigger `scheduledBackup` (o 3:00; pri týždennom režime zálohuje raz za 7 dní).
+3. **Deploy → Manage deployments → ✏️ → New version.**
+
+Obnova prepíše hárky Lists, Items, History a Prefs (Devices a Queue ostanú), predtým uloží zálohu „pred obnovou“ a nastaví `PURGED_BEFORE`, takže všetci klienti pri ďalšej synchronizácii stiahnu všetko nanovo. Stĺpce sa párujú podľa názvu, takže ide obnoviť aj zálohu so staršou štruktúrou.
+
 ### 7. Push notifikácie (Firebase Cloud Messaging)
 
 Bez tohto kroku appka funguje normálne, len neposiela upozornenia.

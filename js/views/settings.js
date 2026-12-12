@@ -8,6 +8,8 @@ import { CHANGELOG } from '../changelog.js';
 import { icon, toast, confirmDialog } from '../ui.js';
 import { escapeHtml, normalize, relativeTime } from '../util.js';
 import * as hidden from '../hidden.js';
+import { call } from '../api.js';
+import { getToken } from '../auth.js';
 import { WAKE_MODES, wakeSupported, getWakeMode, setWakeMode, isWakeActive, onWakeChange } from '../wake.js';
 import { MODES, PAUSES, getVoiceMode, setVoiceMode, getVoicePause, setVoicePause, voiceSupported } from '../voice.js';
 
@@ -191,8 +193,10 @@ export function mountSettings(root, ctx, sub = '') {
 
       <section class="card" data-section="backup">
         <h2 class="card-title">Záloha</h2>
-        <p class="card-help">Stiahne všetky tvoje zoznamy a položky (aj súkromné a skryté) do súboru v telefóne. Súbor JSON sa hodí na obnovu, textový si prečítaš v hocijakej aplikácii.</p>
-        <button type="button" class="btn btn-primary btn-block" data-act="backup-json">${icon('download')}<span>Stiahnuť zálohu (JSON)</span></button>
+        <div id="backup-online" class="notify-block"></div>
+        <h3 class="sub-title">Stiahnuť do telefónu</h3>
+        <p class="card-help">Všetky tvoje zoznamy a položky (aj súkromné a skryté) do súboru. JSON je kompletný, textový si prečítaš v hocijakej aplikácii.</p>
+        <button type="button" class="btn btn-ghost btn-block" data-act="backup-json">${icon('download')}<span>Stiahnuť zálohu (JSON)</span></button>
         <button type="button" class="btn btn-ghost btn-block" data-act="backup-txt">${icon('download')}<span>Stiahnuť ako text</span></button>
       </section>
 
@@ -233,7 +237,7 @@ export function mountSettings(root, ctx, sub = '') {
       case 'sync': return STATUS_TEXT[sync.getStatus().state] || '';
       case 'history': return plural(store.mergedHistory().size, ['položka', 'položky', 'položiek']);
       case 'stats': return 'Čo kupujete najčastejšie';
-      case 'backup': return 'Stiahnuť všetky zoznamy do súboru';
+      case 'backup': return 'Google Drive a stiahnutie do telefónu';
       case 'about': return `Verzia ${self.APP_VERSION} · novinky`;
       default: return '';
     }
@@ -580,6 +584,122 @@ export function mountSettings(root, ctx, sub = '') {
         <p class="card-help">Počíta sa, koľkokrát ste položku pridali do nákupného zoznamu. Nenákupné zoznamy (darčeky, výlety, filmy) sa nepočítajú.</p>`
         : '<p class="card-help">Zatiaľ tu nič nie je. Prehľad sa naplní, keď začnete nakupovať.</p>'}`;
   }
+
+  /* ---------------------------------------------------------- ONLINE ZÁLOHY (Google Drive) */
+  let bk = null; // odpoveď backupList
+  let bkBusy = '';
+  const FREQS = [['off', 'Vypnutá'], ['daily', 'Denne'], ['weekly', 'Týždenne']];
+  const KEEPS = [7, 14, 30];
+  const fmtWhen = ts => new Date(ts).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const api = (action, payload, timeout) => call(action, payload, getToken(), timeout ? { timeout } : undefined);
+
+  async function loadBackups() {
+    if (sub !== 'backup') return;
+    try {
+      bk = await api('backupList');
+    } catch (err) {
+      bk = { error: err.code === 'unknown_action' ? 'Backend ešte nemá zálohy. Vlož nový Code.gs a nasaď novú verziu (README, krok 6d).' : err.message };
+    }
+    renderBackups();
+  }
+
+  function renderBackups() {
+    const el = $('#backup-online');
+    if (!el) return;
+    if (!bk) {
+      el.innerHTML = '<p class="card-help">Načítavam zálohy z Google Drive…</p>';
+      return;
+    }
+    if (bk.error) {
+      el.innerHTML = `<div class="info-row info-warn">${icon('alert')}<span>${escapeHtml(bk.error)}</span></div>
+        <button type="button" class="btn btn-ghost btn-block" data-bk="reload">${icon('refresh')}<span>Skúsiť znova</span></button>`;
+      return;
+    }
+    if (!bk.isAdmin) {
+      el.innerHTML = `<div class="info-row">${icon('info')}<span>Zálohy v Google Drive spravuje <b>${escapeHtml(bk.admin)}</b>. Zálohuje sa celá appka, teda aj tvoje zoznamy.</span></div>`;
+      return;
+    }
+    const st = bk.settings;
+    const list = bk.backups || [];
+    el.innerHTML = `
+      <div class="field">
+        <span class="field-label" id="bk-freq-l">Pravidelná záloha</span>
+        <div class="chip-wrap" role="radiogroup" aria-labelledby="bk-freq-l">
+          ${FREQS.map(([k, l]) => `<button type="button" class="chip chip-sm ${st.freq === k ? 'is-on' : ''}" role="radio" aria-checked="${st.freq === k}" data-freq="${k}" ${bkBusy ? 'disabled' : ''}>${l}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field" ${st.freq === 'off' ? 'hidden' : ''}>
+        <span class="field-label" id="bk-keep-l">Uchovať automatických záloh</span>
+        <div class="chip-wrap" role="radiogroup" aria-labelledby="bk-keep-l">
+          ${KEEPS.map(k => `<button type="button" class="chip chip-sm ${st.keep === k ? 'is-on' : ''}" role="radio" aria-checked="${st.keep === k}" data-keep="${k}" ${bkBusy ? 'disabled' : ''}>${k}</button>`).join('')}
+        </div>
+      </div>
+      <p class="card-help">${st.freq === 'off' ? 'Automatické zálohy sú vypnuté.' : `Zálohuje sa ${st.freq === 'daily' ? 'každý deň' : 'raz týždenne'} o 3:00 do tvojho Google Drive (priečinok „RemApp zálohy“). Staršie automatické sa zmažú samy, ručné ostávajú.`}
+        Záloha obsahuje celú appku, teda zoznamy oboch.</p>
+      <button type="button" class="btn btn-primary btn-block" data-bk="now" ${bkBusy ? 'disabled' : ''}>${icon(bkBusy === 'now' ? 'refresh' : 'download')}<span>${bkBusy === 'now' ? 'Zálohujem…' : 'Zálohovať teraz'}</span></button>
+      <h3 class="sub-title">Zálohy v Google Drive${list.length ? ` <span class="group-count">${list.length}</span>` : ''}</h3>
+      ${list.length ? `<ul class="bk-list">${list.map(b => `
+        <li class="bk-row">
+          <span class="bk-text">
+            <span class="bk-when">${escapeHtml(fmtWhen(b.createdAt))}</span>
+            <span class="bk-kind">${b.kind === 'auto' ? 'automatická' : /pred obnovou/.test(b.name) ? 'pred obnovou' : 'ručná'}</span>
+          </span>
+          <button type="button" class="btn btn-ghost btn-sm" data-restore="${escapeHtml(b.id)}" ${bkBusy ? 'disabled' : ''}>${bkBusy === b.id ? 'Obnovujem…' : 'Obnoviť'}</button>
+          <button type="button" class="icon-btn" data-del="${escapeHtml(b.id)}" aria-label="Zmazať zálohu z ${escapeHtml(fmtWhen(b.createdAt))}" ${bkBusy ? 'disabled' : ''}>${icon('trash')}</button>
+        </li>`).join('')}</ul>` : '<p class="card-help">Zatiaľ tu nie je žiadna záloha.</p>'}
+      ${bk.folderUrl ? `<a class="link-btn" href="${escapeHtml(bk.folderUrl)}" target="_blank" rel="noopener">Otvoriť priečinok v Google Drive</a>` : ''}`;
+  }
+
+  $('#backup-online').addEventListener('click', async e => {
+    const t = e.target.closest('button');
+    if (!t || bkBusy) return;
+    const run = async (busy, action, payload, timeout) => {
+      bkBusy = busy;
+      renderBackups();
+      try {
+        const r = await api(action, payload, timeout);
+        bk = { ...bk, ...r };
+        return r;
+      } catch (err) {
+        toast(err.message || 'Nepodarilo sa.', { type: 'error' });
+        return null;
+      } finally {
+        bkBusy = '';
+        renderBackups();
+      }
+    };
+    if (t.dataset.bk === 'reload') {
+      bk = null;
+      renderBackups();
+      loadBackups();
+    } else if (t.dataset.freq) {
+      await run('set', 'backupSettings', { freq: t.dataset.freq, keep: bk.settings.keep });
+    } else if (t.dataset.keep) {
+      await run('set', 'backupSettings', { freq: bk.settings.freq, keep: Number(t.dataset.keep) });
+    } else if (t.dataset.bk === 'now') {
+      if (await run('now', 'backupNow', {}, 90_000)) toast('Záloha je uložená v Google Drive.', { type: 'success' });
+    } else if (t.dataset.restore) {
+      const b = bk.backups.find(x => x.id === t.dataset.restore);
+      const ok = await confirmDialog({
+        title: 'Obnoviť zálohu?',
+        text: `Všetky zoznamy u teba aj u partnera sa vrátia do stavu z ${fmtWhen(b.createdAt)}. Zmeny od vtedy zmiznú. Aktuálny stav sa pred obnovou uloží ako záloha, takže sa dá vrátiť.`,
+        confirmLabel: 'Obnoviť',
+        danger: true
+      });
+      if (!ok) return;
+      const r = await run(b.id, 'backupRestore', { id: b.id }, 120_000);
+      if (r) {
+        await sync.syncNow();
+        toast(`Obnovené zo zálohy z ${fmtWhen(b.createdAt)}.`, { type: 'success' });
+      }
+    } else if (t.dataset.del) {
+      const b = bk.backups.find(x => x.id === t.dataset.del);
+      const ok = await confirmDialog({ title: 'Zmazať zálohu?', text: `Záloha z ${fmtWhen(b.createdAt)} sa presunie do koša v Google Drive.`, confirmLabel: 'Zmazať', danger: true });
+      if (ok && await run('del', 'backupDelete', { id: b.id })) toast('Záloha je zmazaná.');
+    }
+  });
+  renderBackups();
+  loadBackups();
 
   /* ---------------------------------------------------------- ZÁLOHA */
   function download(name, text, type) {

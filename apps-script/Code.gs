@@ -9,6 +9,7 @@
  *   CLIENT_ID       – OAuth Client ID (…apps.googleusercontent.com)
  *   ALLOWED_EMAILS  – povolené účty, oddelené čiarkou: ja@gmail.com, partner@gmail.com
  *   SPREADSHEET_ID  – voliteľné; ak je script viazaný na Sheet, netreba
+ *   ADMIN_EMAIL     – voliteľné; kto spravuje zálohy (predvolene prvý email v ALLOWED_EMAILS)
  *   FCM_SERVICE_ACCOUNT – voliteľné; celý JSON kľúč service accountu z Firebase
  *                     (Project settings → Service accounts → Generate new private key).
  *                     Bez neho appka funguje, len neposiela push notifikácie.
@@ -20,7 +21,7 @@
  * prístup okamžite. UrlFetch (tokeninfo) sa volá iba pri prihlásení.
  */
 
-const BACKEND_VERSION = '1.3.0';
+const BACKEND_VERSION = '1.4.0';
 // Zvýš pri pridaní stĺpca do SCHEMA: ensureSchema_() potom raz doplní hlavičky v existujúcich hárkoch.
 const SCHEMA_VERSION = '3';
 const SESSION_DAYS = 30;
@@ -76,6 +77,11 @@ function doPost(e) {
     if (action === 'registerDevice') return json_(registerDevice_(email, req));
     if (action === 'unregisterDevice') return json_(unregisterDevice_(email, req));
     if (action === 'testNotification') return json_(testNotification_(email));
+    if (action === 'backupList') return json_(backupList_(email));
+    if (action === 'backupNow') return json_(backupNow_(email));
+    if (action === 'backupSettings') return json_(backupSettings_(email, req));
+    if (action === 'backupRestore') return json_(backupRestore_(email, req));
+    if (action === 'backupDelete') return json_(backupDelete_(email, req));
     if (action === 'logout') {
       logout_(req.token);
       return json_({ ok: true });
@@ -665,6 +671,8 @@ function setup() {
   const handlers = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction());
   if (handlers.indexOf('purge') < 0) ScriptApp.newTrigger('purge').timeBased().everyWeeks(1).onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(3).create();
   if (handlers.indexOf('flushNotifications') < 0) ScriptApp.newTrigger('flushNotifications').timeBased().everyMinutes(1).create();
+  if (handlers.indexOf('scheduledBackup') < 0) ScriptApp.newTrigger('scheduledBackup').timeBased().everyDays(1).atHour(3).create();
+  backupFolder_(); // vytvorí priečinok na zálohy a vyžiada si prístup k Drive
   const props = PropertiesService.getScriptProperties().getProperties();
   const raw = props.FCM_SERVICE_ACCOUNT;
   const fcm = fcmConfig_(props) ? 'OK (' + fcmConfig_(props).project_id + ')' : (raw ? 'NEPLATNÝ JSON' : 'nenastavené – notifikácie vypnuté');
@@ -706,7 +714,8 @@ function purge() {
     }
     const store = PropertiesService.getScriptProperties();
     // Klienti so starším kurzorom mohli prísť o tombstony => pri ďalšej synchronizácii dostanú všetko.
-    store.setProperty('PURGED_BEFORE', String(cutoff));
+    // max: nezrušiť vynútenú úplnú synchronizáciu po obnove zo zálohy
+    store.setProperty('PURGED_BEFORE', String(Math.max(cutoff, ts_(store.getProperty('PURGED_BEFORE')))));
     store.setProperty('LAST_WRITE_AT', String(now));
     const props = store.getProperties();
     Object.keys(props).forEach(k => {
@@ -1088,4 +1097,185 @@ function testNotification_(email) {
 function sendTestNotification(email) {
   const r = testNotification_(String(email || '').toLowerCase());
   console.log('Odoslané: ' + r.sent + ', zlyhalo: ' + r.failed);
+}
+
+/* ------------------------------------------------------------------ ZÁLOHY */
+
+/*
+ * Záloha = kópia celej tabuľky (všetky hárky, oba účty) v Google Drive vlastníka skriptu,
+ * v priečinku „RemApp zálohy“. Popis súboru: „auto“ alebo „manual“.
+ * Pravidelné zálohy: denný trigger scheduledBackup() o 3:00; pri týždennom režime zálohuje,
+ * ak od poslednej automatickej uplynulo aspoň 6,5 dňa. Uchováva sa BACKUP_KEEP automatických
+ * záloh, ručné ostávajú, kým ich nezmažeš. Spravovať a obnovovať môže iba správca.
+ * Obnova prepíše Lists, Items, History a Prefs (zariadenia a fronta notifikácií ostanú),
+ * pred ňou sa uloží záloha aktuálneho stavu a všetci klienti dostanú úplnú synchronizáciu.
+ */
+
+const BACKUP_FOLDER_NAME = 'RemApp zálohy';
+const BACKUP_FREQS = { off: 1, daily: 1, weekly: 1 };
+const BACKUP_KEEPS = { 7: 1, 14: 1, 30: 1 };
+const RESTORE_TABLES = ['Lists', 'Items', 'History', 'Prefs'];
+
+function adminEmail_(props) {
+  return String(props.ADMIN_EMAIL || allowedEmails_(props)[0] || '').trim().toLowerCase();
+}
+
+function requireAdmin_(email, props) {
+  if (email !== adminEmail_(props)) throw fail_('forbidden', 'Zálohy spravuje ' + adminEmail_(props) + '.');
+}
+
+function backupConfig_(props) {
+  return {
+    freq: BACKUP_FREQS[props.BACKUP_FREQ] ? props.BACKUP_FREQ : 'daily',
+    keep: BACKUP_KEEPS[props.BACKUP_KEEP] ? Number(props.BACKUP_KEEP) : 14
+  };
+}
+
+function backupFolder_() {
+  const store = PropertiesService.getScriptProperties();
+  const id = store.getProperty('BACKUP_FOLDER_ID');
+  if (id) {
+    try {
+      const f = DriveApp.getFolderById(id);
+      if (!f.isTrashed()) return f;
+    } catch (_) { /* priečinok zmazaný → vytvoriť nový */ }
+  }
+  const f = DriveApp.createFolder(BACKUP_FOLDER_NAME);
+  store.setProperty('BACKUP_FOLDER_ID', f.getId());
+  return f;
+}
+
+function backupFiles_() {
+  const out = [];
+  const it = backupFolder_().getFilesByType(MimeType.GOOGLE_SHEETS);
+  while (it.hasNext()) {
+    const f = it.next();
+    out.push({ id: f.getId(), name: f.getName(), createdAt: f.getDateCreated().getTime(), kind: f.getDescription() || 'manual', url: f.getUrl(), file: f });
+  }
+  return out.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+function createBackup_(kind, label) {
+  const ss = spreadsheet_();
+  const when = Utilities.formatDate(new Date(), NOTIFY_TZ, 'yyyy-MM-dd HH:mm');
+  const file = DriveApp.getFileById(ss.getId()).makeCopy('RemApp záloha ' + when + (label ? ' (' + label + ')' : ''), backupFolder_());
+  file.setDescription(kind);
+  PropertiesService.getScriptProperties().setProperty('BACKUP_LAST_AT', String(Date.now()));
+  return file;
+}
+
+/** Zmaže najstaršie automatické zálohy nad nastavený počet. */
+function pruneBackups_(keep) {
+  backupFiles_().filter(b => b.kind === 'auto').slice(keep).forEach(b => b.file.setTrashed(true));
+}
+
+function publicBackups_() {
+  return backupFiles_().map(b => ({ id: b.id, name: b.name, createdAt: b.createdAt, kind: b.kind, url: b.url }));
+}
+
+/** Spúšťa denný trigger o 3:00. */
+function scheduledBackup() {
+  const store = PropertiesService.getScriptProperties();
+  const props = store.getProperties();
+  const cfg = backupConfig_(props);
+  if (cfg.freq === 'off') return;
+  const lastAuto = ts_(props.BACKUP_LAST_AUTO_AT);
+  if (cfg.freq === 'weekly' && Date.now() - lastAuto < 6.5 * 864e5) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(LOCK_WAIT_MS)) return;
+  try {
+    createBackup_('auto', 'automatická');
+    store.setProperty('BACKUP_LAST_AUTO_AT', String(Date.now()));
+    pruneBackups_(cfg.keep);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function backupList_(email) {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  const admin = adminEmail_(props);
+  if (email !== admin) return { ok: true, isAdmin: false, admin: admin };
+  const folder = backupFolder_();
+  return {
+    ok: true, isAdmin: true, admin: admin,
+    settings: backupConfig_(props),
+    lastAt: ts_(props.BACKUP_LAST_AT),
+    folderUrl: folder.getUrl(),
+    backups: publicBackups_()
+  };
+}
+
+function backupNow_(email) {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  requireAdmin_(email, props);
+  return withLock_(() => {
+    createBackup_('manual', 'ručná');
+    return { ok: true, backups: publicBackups_(), lastAt: Date.now() };
+  });
+}
+
+function backupSettings_(email, req) {
+  const store = PropertiesService.getScriptProperties();
+  const props = store.getProperties();
+  requireAdmin_(email, props);
+  if (BACKUP_FREQS[req.freq]) store.setProperty('BACKUP_FREQ', req.freq);
+  if (BACKUP_KEEPS[req.keep]) store.setProperty('BACKUP_KEEP', String(req.keep));
+  // Trigger mohol chýbať, ak sa setup() po aktualizácii nespustil.
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'scheduledBackup')) {
+    ScriptApp.newTrigger('scheduledBackup').timeBased().everyDays(1).atHour(3).create();
+  }
+  const cfg = backupConfig_(store.getProperties());
+  pruneBackups_(cfg.keep);
+  return { ok: true, settings: cfg, backups: publicBackups_() };
+}
+
+function backupDelete_(email, req) {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  requireAdmin_(email, props);
+  const b = backupFiles_().find(x => x.id === String(req.id || ''));
+  if (!b) throw fail_('not_found', 'Záloha sa nenašla.');
+  b.file.setTrashed(true);
+  return { ok: true, backups: publicBackups_() };
+}
+
+/** Obnoví Lists, Items, History a Prefs zo zálohy. Stĺpce páruje podľa názvu (staršie zálohy majú menej stĺpcov). */
+function backupRestore_(email, req) {
+  const store = PropertiesService.getScriptProperties();
+  const props = store.getProperties();
+  requireAdmin_(email, props);
+  const b = backupFiles_().find(x => x.id === String(req.id || ''));
+  if (!b) throw fail_('not_found', 'Záloha sa nenašla.');
+  return withLock_(() => {
+    createBackup_('manual', 'pred obnovou');
+    const src = SpreadsheetApp.openById(b.id);
+    const ss = spreadsheet_();
+    const now = Date.now();
+    RESTORE_TABLES.forEach(name => {
+      const headers = SCHEMA[name];
+      const from = src.getSheetByName(name);
+      const to = sheet_(ss, name);
+      let rows = [];
+      if (from && from.getLastRow() > 1) {
+        const width = from.getLastColumn();
+        const vals = from.getRange(1, 1, from.getLastRow(), width).getValues();
+        const srcHeaders = vals[0].map(String);
+        const idx = headers.map(h => srcHeaders.indexOf(h));
+        rows = vals.slice(1).filter(r => r.some(v => v !== '' && v !== null)).map(r =>
+          // serverAt = teraz, aby si to klienti stiahli aj mimo úplnej synchronizácie
+          headers.map((h, i) => (h === 'serverAt' ? now : idx[i] >= 0 ? r[idx[i]] : '')));
+      }
+      const n = to.getLastRow() - 1;
+      if (n > 0) to.getRange(2, 1, n, headers.length).clearContent();
+      if (rows.length) {
+        const range = to.getRange(2, 1, rows.length, headers.length);
+        range.setNumberFormat('@');
+        range.setValues(rows);
+      }
+    });
+    // Všetci klienti pri ďalšej synchronizácii zahodia lokálne dáta a stiahnu všetko.
+    store.setProperty('PURGED_BEFORE', String(now + 1));
+    store.setProperty('LAST_WRITE_AT', String(now + 1));
+    return { ok: true, restoredFrom: b.name, backups: publicBackups_() };
+  });
 }

@@ -42,6 +42,7 @@ class Sheet {
   constructor(name) { this.name = name; this.data = []; }
   getLastRow() { return this.data.length; }
   getMaxRows() { return 1000; }
+  getLastColumn() { return Math.max(0, ...this.data.map(r => r.length)); }
   getRange(row, col, rows = 1, cols = 1) { return new Range(this, row, col, rows, cols); }
   setFrozenRows() {}
 }
@@ -55,17 +56,49 @@ export function createBackend({ realTime = false } = {}) {
   let urlFetches = 0;
   const fcm = { sent: [], dead: new Set(), tokenRequests: 0 }; // simulovaný Firebase Cloud Messaging
 
-  const ss = {
-    getSheetByName: n => sheets[n] || null,
-    insertSheet: n => (sheets[n] = new Sheet(n))
-  };
+  const makeSs = (id, sh) => ({
+    getId: () => id,
+    getSheetByName: n => sh[n] || null,
+    insertSheet: n => (sh[n] = new Sheet(n))
+  });
+  const ss = makeSs('main', sheets);
+  // simulovaný Google Drive: priečinky, kópie tabuľky (zálohy)
+  const drive = { folders: new Map(), files: new Map(), spreadsheets: new Map([['main', ss]]), seq: 0 };
+  const fileObj = f => ({
+    getId: () => f.id, getName: () => f.name, getUrl: () => 'https://drive/' + f.id,
+    getDateCreated: () => new Date(f.created), getDescription: () => f.desc, setDescription: d => { f.desc = d; },
+    setTrashed: t => { f.trashed = t; }, isTrashed: () => f.trashed,
+    makeCopy: (name, folder) => {
+      const id = 'copy' + (++drive.seq);
+      const copySheets = {};
+      for (const [n, sh] of Object.entries(sheets)) { const c = new Sheet(n); c.data = sh.data.map(r => r.slice()); copySheets[n] = c; }
+      drive.spreadsheets.set(id, makeSs(id, copySheets));
+      const nf = { id, name, desc: '', trashed: false, created: (realTime ? Date.now() : clock) + drive.seq, folderId: folder.getId(), sheets: copySheets };
+      drive.files.set(id, nf);
+      return fileObj(nf);
+    }
+  });
+  const folderObj = d => ({
+    getId: () => d.id, getUrl: () => 'https://drive/folder/' + d.id, isTrashed: () => d.trashed,
+    getFilesByType: () => {
+      const list = [...drive.files.values()].filter(f => f.folderId === d.id && !f.trashed);
+      let i = 0;
+      return { hasNext: () => i < list.length, next: () => fileObj(list[i++]) };
+    }
+  });
   const FakeDate = class extends Date {
     static now() { return realTime ? Date.now() : clock; }
   };
   const sandbox = {
     console,
     Date: FakeDate,
-    SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: () => ss },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: id => drive.spreadsheets.get(id) || ss },
+    MimeType: { GOOGLE_SHEETS: 'sheets' },
+    DriveApp: {
+      createFolder: name => { const d = { id: 'folder' + (++drive.seq), name, trashed: false }; drive.folders.set(d.id, d); return folderObj(d); },
+      getFolderById: id => { const d = drive.folders.get(id); if (!d) throw new Error('not found'); return folderObj(d); },
+      getFileById: id => fileObj(drive.files.get(id) || { id, name: 'RemApp – dáta', desc: '', trashed: false, created: 0 })
+    },
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: k => (k in props ? props[k] : null),
@@ -121,7 +154,7 @@ export function createBackend({ realTime = false } = {}) {
     },
     ScriptApp: {
       getProjectTriggers: () => [],
-      newTrigger: () => { const b = { timeBased: () => b, everyWeeks: () => b, everyMinutes: () => b, onWeekDay: () => b, atHour: () => b, create: () => b }; return b; },
+      newTrigger: () => { const b = { timeBased: () => b, everyWeeks: () => b, everyMinutes: () => b, everyDays: () => b, onWeekDay: () => b, atHour: () => b, create: () => b }; return b; },
       WeekDay: { MONDAY: 1 }
     }
   };
@@ -129,7 +162,7 @@ export function createBackend({ realTime = false } = {}) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'apps-script/Code.gs'), 'utf8'), sandbox);
 
   const api = {
-    sandbox, sheets, props, cache, fcm,
+    sandbox, sheets, props, cache, fcm, drive,
     get urlFetches() { return urlFetches; },
     tick(ms = 1000) { clock += ms; return clock; },
     get now() { return clock; },

@@ -529,7 +529,23 @@ try {
     const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     assert.equal(data.app, 'RemApp');
     assert.ok(data.lists.some(l => l.name === 'Vianoce' && l.items.some(i => i.name === 'Lego')));
-    step('Prehľad nákupov a záloha (JSON so všetkými zoznamami)');
+    // online záloha v Google Drive (A je správca – prvý v ALLOWED_EMAILS)
+    await a.page.waitForSelector('#backup-online [data-bk=now]');
+    await a.page.click('#backup-online [data-freq=weekly]');
+    await a.page.waitForSelector('#backup-online [data-freq=weekly].is-on');
+    await a.page.click('#backup-online [data-bk=now]');
+    await a.page.waitForSelector('#backup-online .bk-row');
+    // po zálohe zmeniť zoznam, potom obnoviť
+    const listsBefore = be.sheets.Lists.data.length;
+    await a.page.locator('[data-section="backup"]').screenshot({ path: path.join(SHOTS, '18-backup.png') });
+    await a.page.click('#backup-online [data-restore]');
+    await a.page.click('.overlay-dialog [data-act=ok]');
+    await a.page.waitForSelector('.toast:has-text("Obnovené zo zálohy")');
+    assert.equal(be.sheets.Lists.data.length, listsBefore);
+    assert.equal(await a.page.$$eval('#backup-online .bk-row', r => r.length), 2, 'pribudla záloha „pred obnovou“');
+    await openSettings(b.page, 'backup');
+    await b.page.waitForSelector('#backup-online .info-row:has-text("spravuje")');
+    step('Prehľad nákupov, záloha do súboru a online zálohy v Google Drive (nastavenie, záloha, obnova, partner bez správy)');
   }
 
   // ---------------------------------------------------------------- nastavenia

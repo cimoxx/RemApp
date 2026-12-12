@@ -8,9 +8,9 @@ export class ApiError extends Error {
   }
 }
 
-export async function call(action, payload = {}, token = '') {
+export async function call(action, payload = {}, token = '', { timeout = REQUEST_TIMEOUT_MS } = {}) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), timeout);
   let res;
   try {
     res = await fetch(API_URL, {

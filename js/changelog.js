@@ -1,6 +1,16 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.10.0',
+    date: '2026-12-12',
+    changes: [
+      'Online zálohy do Google Drive (priečinok „RemApp zálohy“): Nastavenia → Dáta → Záloha.',
+      'Pravidelná záloha denne alebo týždenne o 3:00, s výberom, koľko automatických záloh uchovať (7, 14, 30). Staršie sa mažú samy.',
+      'Zoznam záloh s dátumom a typom, tlačidlá Zálohovať teraz, Obnoviť a Zmazať. Pred obnovou sa automaticky uloží aktuálny stav.',
+      'Obnova vráti celú appku (zoznamy oboch) a oba telefóny si po nej stiahnu všetko nanovo. Zálohy spravuje iba správca.'
+    ]
+  },
+  {
     version: '1.9.0',
     date: '2026-12-12',
     changes: [
