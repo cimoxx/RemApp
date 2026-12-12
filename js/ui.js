@@ -29,6 +29,8 @@ const PATHS = {
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>',
   alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   'bell-off': '<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7M10.3 21a1.94 1.94 0 0 0 3.4 0M2 2l20 20"/>'
@@ -84,8 +86,14 @@ export const undoToast = (text, undo) => toast(text, { action: { label: 'Späť'
 /* ---------------------------------------------------------------- SHEET */
 
 let openSheets = [];
+let ownBacks = 0; // koľko history.back() sme spustili sami pri zatváraní okna
 
 window.addEventListener('popstate', () => {
+  // Náš vlastný krok späť (zatvorenie okna tlačidlom) nesmie zavrieť okno, ktoré sa medzitým otvorilo.
+  if (ownBacks > 0) {
+    ownBacks--;
+    return;
+  }
   // Systémové „späť“ na Androide zatvorí najvrchnejší sheet namiesto odchodu z obrazovky.
   const top = openSheets[openSheets.length - 1];
   if (top) top.close({ fromHistory: true });
@@ -132,6 +140,7 @@ export function openSheet({ title, content, onClose, variant = 'sheet' }) {
           };
           const t = setTimeout(done, 400);
           window.addEventListener('popstate', done);
+          ownBacks++;
           history.back();
         })
         : Promise.resolve();
@@ -142,8 +151,11 @@ export function openSheet({ title, content, onClose, variant = 'sheet' }) {
     if (e.key === 'Escape' && openSheets[openSheets.length - 1] === sheet) sheet.close();
   };
   document.addEventListener('keydown', onKey);
+  // Ťuk, ktorý okno otvoril (napr. na položku), pošle po zdvihnutí prsta ešte „click“ na to
+  // isté miesto – trafil by pozadie a okno hneď zavrel. Prvých 400 ms klik na pozadie ignorujeme.
+  const openedAt = performance.now();
   root.addEventListener('click', e => {
-    if (e.target === root) sheet.close();
+    if (e.target === root && performance.now() - openedAt > 400) sheet.close();
   });
   root.querySelector('.sheet-close').addEventListener('click', () => sheet.close());
   history.pushState({ sheet: true }, '');

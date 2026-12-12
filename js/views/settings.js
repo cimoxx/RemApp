@@ -30,12 +30,14 @@ const SECTIONS = {
   hidden: ['Skryté zoznamy', 'lock'],
   sync: ['Synchronizácia', 'refresh'],
   history: ['História položiek', 'clock'],
+  stats: ['Prehľad nákupov', 'chart'],
+  backup: ['Záloha', 'download'],
   about: ['O aplikácii', 'info']
 };
 const GROUPS = [
   ['Nákup', ['help', 'voice', 'wake', 'categories']],
   ['Zdieľanie a súkromie', ['notify', 'hidden']],
-  ['Dáta', ['sync', 'history']],
+  ['Dáta', ['sync', 'history', 'stats', 'backup']],
   ['Aplikácia', ['about']]
 ];
 
@@ -182,6 +184,18 @@ export function mountSettings(root, ctx, sub = '') {
         <ul class="hist-list" id="hist-list"></ul>
       </section>
 
+      <section class="card" data-section="stats">
+        <h2 class="card-title">Prehľad nákupov</h2>
+        <div id="stats"></div>
+      </section>
+
+      <section class="card" data-section="backup">
+        <h2 class="card-title">Záloha</h2>
+        <p class="card-help">Stiahne všetky tvoje zoznamy a položky (aj súkromné a skryté) do súboru v telefóne. Súbor JSON sa hodí na obnovu, textový si prečítaš v hocijakej aplikácii.</p>
+        <button type="button" class="btn btn-primary btn-block" data-act="backup-json">${icon('download')}<span>Stiahnuť zálohu (JSON)</span></button>
+        <button type="button" class="btn btn-ghost btn-block" data-act="backup-txt">${icon('download')}<span>Stiahnuť ako text</span></button>
+      </section>
+
       <section class="card" data-section="about">
         <h2 class="card-title">O aplikácii</h2>
         <p class="about">RemApp <b>v${escapeHtml(self.APP_VERSION)}</b> · nákupné zoznamy z rodiny Flow</p>
@@ -218,6 +232,8 @@ export function mountSettings(root, ctx, sub = '') {
       case 'hidden': return hidden.hasPin() ? 'Chránené PIN-om' : 'Nepoužívaš';
       case 'sync': return STATUS_TEXT[sync.getStatus().state] || '';
       case 'history': return plural(store.mergedHistory().size, ['položka', 'položky', 'položiek']);
+      case 'stats': return 'Čo kupujete najčastejšie';
+      case 'backup': return 'Stiahnuť všetky zoznamy do súboru';
       case 'about': return `Verzia ${self.APP_VERSION} · novinky`;
       default: return '';
     }
@@ -530,12 +546,85 @@ export function mountSettings(root, ctx, sub = '') {
     }
   });
 
+  /* ---------------------------------------------------------- PREHĽAD NÁKUPOV */
+  function renderStats() {
+    if (sub !== 'stats') return;
+    const DAY = 864e5;
+    const hist = [...store.mergedHistory().values()];
+    const recent = hist.filter(h => Date.now() - (h.lastUsedAt || 0) < 30 * DAY).length;
+    const shopLists = store.sortedLists().filter(l => store.isShopping(l));
+    const toBuy = shopLists.reduce((n, l) => n + store.itemsOf(l.id).filter(i => !i.checked).length, 0);
+    const top = hist.filter(h => h.count > 0).sort((a, b) => b.count - a.count || b.lastUsedAt - a.lastUsedAt).slice(0, 10);
+    const max = top.length ? top[0].count : 1;
+    const byCat = new Map();
+    for (const h of hist) byCat.set(h.category, (byCat.get(h.category) || 0) + (h.count || 0));
+    const cats = [...byCat.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const catMax = cats.length ? cats[0][1] : 1;
+    const bar = (label, n, m, aria) => `
+      <li class="bar-row" aria-label="${escapeHtml(aria)}">
+        <span class="bar-label">${label}</span>
+        <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:${Math.max(4, Math.round((n / m) * 100))}%"></span></span>
+        <span class="bar-value" aria-hidden="true">${n}×</span>
+      </li>`;
+    $('#stats').innerHTML = `
+      <div class="stat-tiles">
+        <div class="stat-tile"><span class="stat-num">${hist.length}</span><span class="stat-label">rôznych položiek v histórii</span></div>
+        <div class="stat-tile"><span class="stat-num">${recent}</span><span class="stat-label">kupovaných za 30 dní</span></div>
+        <div class="stat-tile"><span class="stat-num">${toBuy}</span><span class="stat-label">čaká na kúpu teraz</span></div>
+      </div>
+      ${top.length ? `
+        <h3 class="sub-title">Najčastejšie položky</h3>
+        <ol class="bar-list">${top.map(h => bar(escapeHtml(h.displayName), h.count, max, `${h.displayName}: ${h.count}×`)).join('')}</ol>
+        <h3 class="sub-title">Podľa oddelení</h3>
+        <ol class="bar-list">${cats.map(([k, n]) => { const c = categoryOf(k); return bar(`<span aria-hidden="true">${c.emoji}</span> ${escapeHtml(c.label)}`, n, catMax, `${c.label}: ${n}×`); }).join('')}</ol>
+        <p class="card-help">Počíta sa, koľkokrát ste položku pridali do nákupného zoznamu. Nenákupné zoznamy (darčeky, výlety, filmy) sa nepočítajú.</p>`
+        : '<p class="card-help">Zatiaľ tu nič nie je. Prehľad sa naplní, keď začnete nakupovať.</p>'}`;
+  }
+
+  /* ---------------------------------------------------------- ZÁLOHA */
+  function download(name, text, type) {
+    const blob = new Blob([text], { type });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  const stamp = () => new Date().toISOString().slice(0, 10);
+  function backupData() {
+    const lists = store.sortedLists();
+    return {
+      app: 'RemApp', version: self.APP_VERSION, exportedAt: new Date().toISOString(), account: ctx.session.email,
+      lists: lists.map(l => ({ ...l, items: store.itemsOf(l.id) })),
+      history: [...store.state.history.values()].filter(h => !h.deleted),
+      prefs: [...store.state.prefs.values()]
+    };
+  }
+  $('[data-act=backup-json]').addEventListener('click', () => {
+    download(`RemApp-zaloha-${stamp()}.json`, JSON.stringify(backupData(), null, 2), 'application/json');
+    toast('Záloha sa stiahla.', { type: 'success' });
+  });
+  $('[data-act=backup-txt]').addEventListener('click', () => {
+    const lines = [`RemApp – zoznamy (${new Date().toLocaleString('sk-SK')})`, ''];
+    for (const l of backupData().lists) {
+      lines.push(`${l.name}${l.shared ? ' (zdieľaný)' : ''}`);
+      for (const it of l.items) lines.push(`  [${it.checked ? 'x' : ' '}] ${it.name}${it.qty ? ` – ${it.qty}` : ''}${it.note ? ` (${it.note})` : ''}`);
+      if (!l.items.length) lines.push('  (prázdny)');
+      lines.push('');
+    }
+    download(`RemApp-zoznamy-${stamp()}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
+    toast('Zoznamy sa stiahli ako text.', { type: 'success' });
+  });
+
   const offStatus = sync.onStatus(s => {
     renderSync(s);
     renderMenu();
   });
   const update = () => {
     renderMenu();
+    renderStats();
     renderHidden();
     renderNotify();
     renderOrder();

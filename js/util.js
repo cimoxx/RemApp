@@ -108,3 +108,21 @@ export function ago(ts, now = Date.now()) {
   const dt = new Date(ts);
   return `${dt.getDate()}. ${dt.getMonth() + 1}.`;
 }
+
+/**
+ * Text zdieľaný z inej aplikácie (recept, správa, poznámka) → položky.
+ * Riadky, odrážky a čísla zoznamu sa rozdelia; jeden riadok s čiarkami sa rozdelí podľa čiarok.
+ */
+export function parseSharedText(text) {
+  let parts = String(text || '')
+    .split(/\r?\n|;|•/)
+    .map(s => s.replace(/^\s*(?:[-*–·]|\d+[.)])\s*/, '').trim())
+    .filter(Boolean);
+  if (parts.length === 1) parts = parts[0].split(/,|\s+a\s+/).map(s => s.trim()).filter(Boolean);
+  const seen = new Set();
+  return parts
+    .filter(p => p.length <= 80 && !/^https?:\/\//i.test(p))
+    .map(p => parseQuickInput(p.replace(/[.:!]+$/, '')))
+    .filter(e => e.name && !seen.has(normalize(e.name)) && seen.add(normalize(e.name)))
+    .slice(0, 40);
+}

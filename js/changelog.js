@@ -1,6 +1,18 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.9.0',
+    date: '2026-12-12',
+    changes: [
+      'Typy zoznamov: Nákup, Darčeky, Výlety, Filmy a Iný. Pri darčekoch zapíšeš, pre koho sú a cenu (súčet je v hlavičke), pri výletoch dátum (zoradené podľa neho), pri filmoch hodnotenie hviezdičkami.',
+      'Kto čo pridal: pri položke, ktorú do zdieľaného zoznamu pridal partner, je jeho iniciála. Meno a čas sú aj v úprave položky.',
+      'Skratky na ikone appky: podrž ikonu na ploche a vyber Posledný zoznam, Diktovať položky alebo Nový zoznam.',
+      'Zdieľanie do RemApp: recept alebo správu zdieľaj z inej aplikácie cez „Zdieľať → RemApp“. Appka ju rozdelí na položky a vyberieš zoznam.',
+      'Nastavenia → Dáta: Prehľad nákupov (najčastejšie položky a oddelenia) a Záloha (stiahnutie všetkých zoznamov do súboru).',
+      'Oprava: úprava položky sa po ťuknutí niekedy hneď sama zavrela. Krúžok na odškrtnutie už nezasahuje do názvu položky.'
+    ]
+  },
+  {
     version: '1.8.1',
     date: '2026-12-12',
     changes: [

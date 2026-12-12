@@ -1,7 +1,7 @@
 // Testy čistých klientských modulov (bez prehliadača).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalize, parseQuickInput, plural, capitalize } from '../js/util.js';
+import { normalize, parseQuickInput, plural, capitalize, parseSharedText } from '../js/util.js';
 import { guessCategory, normalizeOrder, DEFAULT_ORDER } from '../js/categories.js';
 import { mergeHistory, suggest, topItems, historyToForget } from '../js/history.js';
 
@@ -176,4 +176,12 @@ test('prepnutie na nenákupný zoznam: z histórie zmiznú jeho položky, nie ti
   ];
   const out = historyToForget({ list: gifts, lists: [gifts, lidl, films, mine], items, history });
   assert.deepEqual(out.map(h => `${h.owner}|${h.key}`).sort(), ['*|lego', '*|sal']);
+});
+
+test('zdieľaný text: recept po riadkoch, správa s čiarkami, odkazy preč', () => {
+  assert.deepEqual(parseSharedText('Ingrediencie:\n- 2 vajcia\n- 500 g múka\n• mlieko\n1. maslo\nhttps://recept.sk/abc'),
+    [{ name: 'Ingrediencie', qty: '' }, { name: 'vajcia', qty: '2 ks' }, { name: 'múka', qty: '500 g' }, { name: 'mlieko', qty: '' }, { name: 'maslo', qty: '' }]);
+  assert.deepEqual(parseSharedText('kúp prosím chlieb, 2 rožky a syr').map(e => e.name), ['kúp prosím chlieb', 'rožky', 'syr']);
+  assert.deepEqual(parseSharedText('mlieko\nMlieko\n'), [{ name: 'mlieko', qty: '' }]);
+  assert.deepEqual(parseSharedText(''), []);
 });

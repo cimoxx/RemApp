@@ -12,6 +12,19 @@ import { mountHome } from './js/views/home.js';
 import { mountList } from './js/views/list.js';
 import { mountSettings } from './js/views/settings.js';
 import { initPullToRefresh } from './js/pull-refresh.js';
+import { openShareSheet } from './js/views/share.js';
+import { openListForm } from './js/views/list-form.js';
+
+// Zdieľanie z inej aplikácie (manifest share_target): ?title=&text=&url= si odložíme
+// do prihlásenia a z adresy ich hneď odstránime.
+(function captureShare() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('text') && !q.has('title') && !q.has('url')) return;
+  try {
+    sessionStorage.setItem('remapp_share', JSON.stringify({ title: q.get('title') || '', text: q.get('text') || '', url: q.get('url') || '' }));
+  } catch (_) { /* nevadí */ }
+  history.replaceState(null, '', location.pathname + (location.hash || ''));
+})();
 import { initWakeLock, setOnList } from './js/wake.js';
 import * as hidden from './js/hidden.js';
 
@@ -91,6 +104,26 @@ function route() {
   if (!session) return;
   closeAllSheets();
   const hash = location.hash || '#/';
+  // Skratky na ikone appky (manifest shortcuts): #/last, #/last/voice, #/new
+  const sc = hash.match(/^#\/(last|new)(\/voice)?$/);
+  if (sc) {
+    let to = '#/';
+    if (sc[1] === 'last') {
+      const visible = store.sortedLists().filter(l => !hidden.isHidden(l.id));
+      let id = '';
+      try { id = localStorage.getItem('remapp_last_list') || ''; } catch (_) { /* nevadí */ }
+      const target = visible.find(l => l.id === id) || visible[0];
+      if (target) {
+        to = `#/list/${target.id}`;
+        if (sc[2]) sessionStorage.setItem('remapp_autovoice', '1');
+      }
+    }
+    history.replaceState(null, '', to);
+    navStack[navStack.length - 1] = to;
+    route();
+    if (sc[1] === 'new') openListForm({ onCreated: l => navigate(`#/list/${l.id}`) });
+    return;
+  }
   // Android: potiahnutie položky od ľavého okraja chytí systémové „Späť“. Ak appka práve
   // opustila zoznam tesne po dotyku pri okraji, ponúkni návrat.
   const leftByEdge = currentRoute === 'list' && lastListId && hash !== `#/list/${lastListId}` &&
@@ -109,6 +142,7 @@ function route() {
   } else if (m && store.getList(m[1])) {
     currentRoute = 'list';
     lastListId = m[1];
+    try { localStorage.setItem('remapp_last_list', m[1]); } catch (_) { /* nevadí */ }
     current = mountList(viewEl, ctx, m[1]);
     push.clearForList(m[1]);
   } else if (/^#\/settings(\/[a-z]+)?$/.test(hash)) {
@@ -174,6 +208,12 @@ async function startApp(s) {
   route();
   sync.start({ onAuthError: err => showAuth(err.message) });
   push.refresh(s.email).catch(() => {});
+  let shared = null;
+  try {
+    shared = JSON.parse(sessionStorage.getItem('remapp_share') || 'null');
+    sessionStorage.removeItem('remapp_share');
+  } catch (_) { /* nevadí */ }
+  if (shared) setTimeout(() => openShareSheet(shared, { onDone: id => navigate(`#/list/${id}`) }), 300);
 }
 
 async function logout() {

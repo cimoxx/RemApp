@@ -60,6 +60,29 @@ test('existujúci hárok Lists dostane nový stĺpec kind raz, pri prvej synchro
   const L = { id: id(), name: 'Výlety', shared: false, kind: 'other', createdAt: T, updatedAt: T };
   sync(ta, { lists: [L] });
   assert.equal(be.sheets.Lists.data[0][10], 'kind');
-  assert.equal(be.props.SCHEMA_V, '2');
+  assert.equal(be.props.SCHEMA_V, '3');
   assert.equal(sync(ta).lists.find(l => l.id === L.id).kind, 'other');
+});
+
+test('typy zoznamov, autor položky, extra polia a mená', () => {
+  const { be, ta, tb, sync } = setup();
+  const gifts = { id: id(), name: 'Darčeky', shared: true, kind: 'gifts', createdAt: T, updatedAt: T };
+  const bad = { id: id(), name: 'X', shared: true, kind: 'hacker', createdAt: T, updatedAt: T };
+  sync(ta, { lists: [gifts, bad] });
+  const it = { ...item(gifts.id, 'Lego'), extra: JSON.stringify({ forWhom: 'Maťo', price: '24,90', rating: '9', evil: '<b>' }) };
+  sync(tb, { items: [it] });
+  const r = sync(ta);
+  assert.equal(r.lists.find(l => l.id === gifts.id).kind, 'gifts');
+  assert.equal(r.lists.find(l => l.id === bad.id).kind, '', 'neznámy typ = nákupný');
+  const got = r.items.find(x => x.id === it.id);
+  assert.equal(got.createdBy, B, 'autora určuje server');
+  assert.deepEqual(JSON.parse(got.extra), { forWhom: 'Maťo', price: '24.90' }, 'zlé hodnotenie a cudzie kľúče sa zahodia');
+  assert.equal(r.history.filter(h => h.displayName === 'Lego').length, 0, 'darčeky sa neukladajú do histórie');
+  // A upraví položku bez extra (starší klient) → extra a autor ostávajú
+  sync(ta, { items: [{ ...it, extra: undefined, name: 'Lego Technic', updatedAt: T + 99_000 }] });
+  const got2 = sync(tb).items.find(x => x.id === it.id);
+  assert.equal(got2.createdBy, B);
+  assert.equal(JSON.parse(got2.extra).forWhom, 'Maťo');
+  assert.deepEqual(Object.keys(r.people).sort(), [A, B].sort());
+  assert.equal(r.people[A], 'ja');
 });

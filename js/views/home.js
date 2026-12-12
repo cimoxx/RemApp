@@ -2,6 +2,7 @@
 import * as store from '../store.js';
 import { icon } from '../ui.js';
 import { ago, escapeHtml } from '../util.js';
+import { KINDS } from '../kinds.js';
 import { openListForm } from './list-form.js';
 import * as hidden from '../hidden.js';
 
@@ -108,7 +109,7 @@ export function mountHome(root, ctx) {
         <button type="button" class="list-card-main" data-act="open" ${ro ? 'tabindex="-1"' : ''}>
           <span class="list-kind ${l.shared ? 'is-shared' : 'is-private'}" title="${kind}">${icon(l.shared ? 'users' : 'lock')}</span>
           <span class="list-text">
-            <span class="list-name">${escapeHtml(l.name)}</span>
+            <span class="list-name">${l.kind && KINDS[l.kind] ? `<span aria-hidden="true">${KINDS[l.kind].emoji}</span> ` : ''}${escapeHtml(l.name)}</span>
             <span class="list-meta">${kind} · ${meta}</span>
           </span>
           ${ro ? '' : `<span class="count-badge${pending ? '' : ' is-zero'}" aria-label="${pending} nevybavených">${pending || icon('check')}</span>`}

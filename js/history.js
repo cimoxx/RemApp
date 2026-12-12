@@ -74,7 +74,7 @@ export function topItems(merged, { exclude = new Set(), limit = 12, ref = Date.n
 export function historyToForget({ list, lists, items, history }) {
   if (!list) return [];
   const scope = list.shared ? '*' : list.owner;
-  const shopping = l => l && !l.deleted && l.kind !== 'other';
+  const shopping = l => l && !l.deleted && !l.kind;
   const sameScope = l => (scope === '*' ? l.shared : !l.shared && l.owner === list.owner);
   const byId = new Map([...lists].map(l => [l.id, l]));
   const elsewhere = new Set();

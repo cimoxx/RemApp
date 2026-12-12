@@ -396,7 +396,7 @@ try {
     await a.page.goto(BASE + '#/');
     await a.page.click('[data-act=new]');
     await a.page.fill('.sheet input[name=name]', 'Filmy');
-    await a.page.click('.sheet .toggle-row:has-text("Nákupný zoznam") .switch');
+    await a.page.click('.sheet .kind-opt:has-text("Filmy")');
     await a.page.click('.sheet button[type=submit]');
     await a.page.waitForSelector('#add-input');
     await addItems(a.page, ['Duna 2', 'Amélia', 'interstellar']);
@@ -409,17 +409,24 @@ try {
     assert.equal(await a.page.isHidden('#suggest'), true, 'bez návrhov z nákupov');
     await a.page.fill('#add-input', '');
     await a.page.tap('.item-row:has-text("Amélia") .check');
-    await a.page.waitForSelector('.group-title-done:has-text("Hotové")');
+    await a.page.waitForSelector('.group-title-done:has-text("Pozreté")');
     await a.page.tap('.item-row:has-text("Duna") .item-name');
     await a.page.waitForSelector('.sheet [name=name]');
     assert.equal(await a.page.$('.sheet [name=category]'), null, 'úprava bez oddelenia');
+    await sleep(450); // dobehne animácia okna
+    await a.page.click('.sheet .rating-opt:nth-of-type(4)');
+    await a.page.click('.sheet button[type=submit]');
+    await a.page.waitForSelector('.item-row:has-text("Duna") .item-stars');
+    assert.equal(await a.page.textContent('.item-row:has-text("Duna") .item-stars'), '★★★★☆');
+    await a.page.tap('.item-row:has-text("Duna") .item-name');
+    await a.page.waitForSelector('.sheet [name=name]');
     await sleep(450); // dobehne animácia otvorenia
     if (await a.page.$('.sheet')) await a.page.keyboard.press('Escape');
     await a.page.waitForSelector('.sheet', { state: 'detached' });
     await synced(a.page);
     await shot(a.page, '15-other-list');
     assert.ok(!be.sheets.History.data.some(r => /Duna|Amélia|Interstellar/.test(String(r[2]))), 'do histórie sa nič neuložilo');
-    step('Iný zoznam: bez oddelení, čipov a návrhov, sekcia „Hotové“, nič v histórii');
+    step('Filmy: bez oddelení, čipov a návrhov, sekcia „Pozreté“, hodnotenie hviezdičkami, nič v histórii');
   }
 
   // ---------------------------------------------------------------- prepnutie na nenákupný zoznam
@@ -434,13 +441,95 @@ try {
     const alive = name => be.sheets.History.data.some(r => r[2] === name && r[9] !== true && r[9] !== 'TRUE');
     assert.ok(alive('Stan') && alive('Spacák'), 'nákupný zoznam ukladá do histórie');
     await a.page.click('[data-act=settings]');
-    await a.page.click('.sheet .toggle-row:has-text("Nákupný zoznam") .switch');
+    await a.page.click('.sheet .kind-opt:has-text("Výlety")');
     await a.page.click('.sheet button[type=submit]');
     await a.page.waitForSelector('.toast:has-text("Z návrhov zmizli 2 položky")');
     await synced(a.page);
     assert.ok(!alive('Stan') && !alive('Spacák'), 'po prepnutí zmizli z histórie');
     assert.ok(alive('Mlieko'), 'Mlieko je aj v Lidli, ostáva');
     step('Prepnutie na nenákupný zoznam vymazalo jeho položky z návrhov (okrem tých z iných nákupných zoznamov)');
+  }
+
+  // ---------------------------------------------------------------- darčeky + kto čo pridal
+  {
+    await a.page.goto(BASE + '#/');
+    await a.page.click('[data-act=new]');
+    await a.page.fill('.sheet input[name=name]', 'Vianoce');
+    await a.page.click('.sheet .kind-opt:has-text("Darčeky")');
+    await a.page.click('.sheet button[type=submit]');
+    await a.page.waitForSelector('#add-input');
+    assert.equal(await a.page.getAttribute('#add-input', 'placeholder'), 'Pridať darček…');
+    await addItems(a.page, ['lego']);
+    await synced(a.page);
+    await synced(b.page);
+    await b.page.goto(BASE + '#/');
+    await b.page.click('.list-card:has-text("Vianoce") [data-act=open]');
+    await addItems(b.page, ['šál']);
+    await synced(b.page);
+    await synced(a.page);
+    await a.page.waitForSelector('.item-row:has-text("Šál") .item-by');
+    assert.equal(await a.page.textContent('.item-row:has-text("Šál") .item-by'), 'P', 'iniciála partnera');
+    assert.equal(await a.page.$('.item-row:has-text("Lego") .item-by'), null, 'vlastná položka bez značky');
+    await a.page.tap('.item-row:has-text("Lego") .item-name');
+    await a.page.waitForSelector('.sheet [name=forWhom]');
+    await sleep(450);
+    assert.equal(await a.page.$('.sheet [name=qty]'), null, 'darček nemá množstvo');
+    await a.page.fill('.sheet [name=forWhom]', 'Maťo');
+    await a.page.fill('.sheet [name=price]', '24,90');
+    await a.page.click('.sheet button[type=submit]');
+    await a.page.waitForSelector('.item-row:has-text("Lego") .item-note:has-text("pre Maťo")');
+    assert.match(await a.page.textContent('.item-row:has-text("Lego") .item-note'), /pre Maťo · 24,90 €/);
+    assert.match(await a.page.textContent('#lt-sub'), /24,90 €/);
+    await a.page.waitForSelector('.overlay', { state: 'detached' });
+    await a.page.tap('.item-row:has-text("Šál") .item-name');
+    await a.page.waitForSelector('.sheet .item-by-line');
+    assert.match(await a.page.textContent('.sheet .item-by-line'), /Pridal\(a\) partner/);
+    await sleep(450);
+    await a.page.keyboard.press('Escape');
+    await a.page.waitForSelector('.sheet', { state: 'detached' });
+    await shot(a.page, '16-gifts');
+    step('Darčeky: pre koho a cena, súčet v hlavičke, iniciála partnera pri jeho položke');
+  }
+
+  // ---------------------------------------------------------------- skratky na ikone a zdieľanie do appky
+  {
+    await a.page.goto(BASE + '#/last');
+    await a.page.waitForSelector('#lt-name');
+    assert.equal(await a.page.textContent('#lt-name'), 'Vianoce', '#/last otvorí posledný zoznam');
+    await a.page.goto(BASE + '#/new');
+    await a.page.waitForSelector('.sheet input[name=name]');
+    assert.equal(await a.page.evaluate(() => location.hash), '#/');
+    await sleep(450);
+    await a.page.keyboard.press('Escape');
+    step('Skratky: #/last otvorí posledný zoznam, #/new formulár nového zoznamu');
+
+    await a.page.goto(BASE + '?title=Recept&text=' + encodeURIComponent('- 2 vajcia\n- 500 g múka\n- cukor') + '#/');
+    await a.page.waitForSelector('.sheet .share-row');
+    await sleep(450);
+    assert.equal(await a.page.evaluate(() => location.search), '', 'parametre zmiznú z adresy');
+    assert.equal(await a.page.$$eval('.sheet .share-row', r => r.length), 4);
+    await a.page.click('.sheet .share-row:has(.voice-name[value="Recept"]) .voice-check');
+    await a.page.click('.sheet #share-lists .chip:has-text("Lidl")');
+    await a.page.click('.sheet [data-act=ok]');
+    await a.page.waitForSelector('#lt-name:has-text("Lidl")');
+    await a.page.waitForSelector('.item-row:has-text("Múka")');
+    assert.ok(await a.page.$('.item-row:has-text("Cukor")'));
+    assert.equal(await a.page.$('.item-row:has-text("Recept")'), null);
+    step('Zdieľanie do RemApp: recept sa rozdelil na položky a pridal do vybraného zoznamu');
+  }
+
+  // ---------------------------------------------------------------- prehľad nákupov a záloha
+  {
+    await openSettings(a.page, 'stats');
+    await a.page.waitForSelector('#stats .bar-row');
+    assert.ok(await a.page.$$eval('#stats .bar-row', r => r.length) >= 3);
+    await a.page.locator('[data-section="stats"]').screenshot({ path: path.join(SHOTS, '17-stats.png') });
+    await openSettings(a.page, 'backup');
+    const [dl] = await Promise.all([a.page.waitForEvent('download'), a.page.click('[data-act=backup-json]')]);
+    const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    assert.equal(data.app, 'RemApp');
+    assert.ok(data.lists.some(l => l.name === 'Vianoce' && l.items.some(i => i.name === 'Lego')));
+    step('Prehľad nákupov a záloha (JSON so všetkými zoznamami)');
   }
 
   // ---------------------------------------------------------------- nastavenia

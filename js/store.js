@@ -12,8 +12,15 @@ export const state = {
   lists: new Map(),
   items: new Map(),
   history: new Map(), // kľúč hk = owner|key
-  prefs: new Map()
+  prefs: new Map(),
+  people: loadPeople() // email → krstné meno (pre iniciály „kto pridal“)
 };
+
+function loadPeople() {
+  try { return JSON.parse(localStorage.getItem('remapp_people') || '{}') || {}; } catch (_) { return {}; }
+}
+/** Krstné meno pre email (zo servera), inak časť emailu pred zavináčom. */
+export const personName = email => (email && (state.people[email] || email.split('@')[0])) || '';
 
 const listeners = new Set();
 let emitQueued = false;
@@ -111,7 +118,7 @@ export const getList = id => {
 export const isOwner = list => !!list && list.owner === state.me;
 
 /** Nákupný zoznam (oddelenia, história, návrhy) vs. iný – darčeky, výlety, filmy. */
-export const isShopping = l => !l || l.kind !== 'other';
+export const isShopping = l => !l || !l.kind;
 
 export async function createList(name, shared, kind = '') {
   const t = now();
@@ -120,7 +127,7 @@ export async function createList(name, shared, kind = '') {
     name: capitalize(name).slice(0, 60) || 'Nový zoznam',
     owner: state.me,
     shared: !!shared,
-    kind: kind === 'other' ? 'other' : '',
+    kind: ['other', 'gifts', 'trips', 'movies'].includes(kind) ? kind : '',
     createdAt: t,
     updatedAt: t,
     updatedBy: state.me,
@@ -139,7 +146,7 @@ export async function updateList(id, patch) {
   if ('name' in patch) next.name = capitalize(patch.name).slice(0, 60) || l.name;
   // Prepnutie na nenákupný zoznam: jeho položky zmiznú aj z návrhov (okrem tých, ktoré sú
   // aj v inom nákupnom zozname). Zmazanie histórie sa pošle na server ako pri ručnom mazaní.
-  const forget = patch.kind === 'other' && isShopping(l)
+  const forget = patch.kind && isShopping(l)
     ? historyToForget({ list: l, lists: state.lists.values(), items: state.items.values(), history: state.history.values() })
     : [];
   await commit('lists', next);
@@ -224,7 +231,9 @@ export async function addItem(listId, input) {
     createdAt: t,
     updatedAt: t,
     updatedBy: state.me,
-    deleted: false
+    deleted: false,
+    createdBy: state.me,
+    extra: input.extra || ''
   };
   await commit('items', row, localHistory(list, row, true));
   return { status: 'added', item: row };
@@ -340,6 +349,10 @@ export async function applyServer(resp) {
   for (const r of resp.items || []) take('items', r);
   for (const r of resp.history || []) take('history', { ...r, hk: `${r.owner}|${r.key}` });
   for (const r of resp.prefs || []) take('prefs', r);
+  if (resp.people && typeof resp.people === 'object') {
+    state.people = resp.people;
+    try { localStorage.setItem('remapp_people', JSON.stringify(resp.people)); } catch (_) { /* nevadí */ }
+  }
 
   // Neodoslané lokálne zmeny musia ostať viditeľné aj po úplnej synchronizácii.
   for (const e of outbox.values()) {

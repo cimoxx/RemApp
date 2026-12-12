@@ -392,6 +392,15 @@ html.locked .app { visibility: hidden; }
   .ptr.is-busy .ptr-bubble { animation: none; }
 }
 
+/* Typ zoznamu (výber pri vytváraní a v nastaveniach zoznamu) */
+.kind-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.kind-opt { position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 2px 8px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--bg-card); cursor: pointer; }
+.kind-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.kind-opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.kind-opt:has(input:focus-visible) { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+.kind-emoji { font-size: 22px; line-height: 1; }
+.kind-label { font-size: 12px; font-weight: 800; }
+
 /* ------------------------------------------------------------ ITEMS */
 
 .tip-card {
@@ -520,12 +529,26 @@ html.locked .app { visibility: hidden; }
   cursor: pointer;
 }
 /* väčšia dotyková plocha krúžku (44 px) bez zmeny vzhľadu */
-.check::before { content: ''; position: absolute; inset: -12px -16px; } /* ťukacia plocha 56 × 48 px */
+.check::before { content: ''; position: absolute; inset: -12px -6px -12px -14px; } /* ťukacia plocha 44 × 48 px, nezasahuje do názvu */
 .check .icon { width: 15px; height: 15px; stroke-width: 3; }
 .item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 3px 0; }
 .item-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .item-name { font-weight: 700; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; min-width: 0; }
 /* ikona oddelenia úplne vpravo (miesto, kde bývala ceruzka) */
+.item-by {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--gold-soft);
+  color: var(--warn-text);
+}
+.item-date { background: var(--bg-soft); color: var(--text-main); }
+.item-stars { flex-shrink: 0; font-size: 13px; letter-spacing: 1px; color: var(--warn-text); }
 .item-cat { flex-shrink: 0; width: 36px; text-align: center; font-size: 18px; line-height: 1; margin-right: -6px; }
 .is-checked .item-cat { opacity: 0.45; filter: grayscale(0.6); }
 .item-note { font-size: 12.5px; font-weight: 600; color: var(--text-dim); overflow-wrap: anywhere; }
@@ -1112,3 +1135,33 @@ html.locked .auth-screen { display: flex; }
 .form-error { margin: 0; color: var(--danger); font-size: 14px; font-weight: 700; }
 .pin-input { font-size: 22px; letter-spacing: 0.3em; text-align: center; }
 .pin-forgot { justify-self: center; color: var(--text-dim); }
+
+/* Úprava položky: polia podľa typu zoznamu */
+.field-row { display: grid; grid-template-columns: 1fr 7.5em; gap: 10px; }
+.rating { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.rating-opt { position: relative; cursor: pointer; }
+.rating-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.rating-opt span[aria-hidden] { display: grid; place-items: center; width: 40px; height: 40px; font-size: 26px; color: var(--border); transition: color 0.12s; }
+.rating:has(.rating-opt:nth-of-type(1) input:checked) .rating-opt:nth-of-type(-n+1) span[aria-hidden],
+.rating:has(.rating-opt:nth-of-type(2) input:checked) .rating-opt:nth-of-type(-n+2) span[aria-hidden],
+.rating:has(.rating-opt:nth-of-type(3) input:checked) .rating-opt:nth-of-type(-n+3) span[aria-hidden],
+.rating:has(.rating-opt:nth-of-type(4) input:checked) .rating-opt:nth-of-type(-n+4) span[aria-hidden],
+.rating:has(.rating-opt:nth-of-type(5) input:checked) .rating-opt:nth-of-type(-n+5) span[aria-hidden] { color: #f59e0b; }
+.rating-opt:has(input:focus-visible) { outline: 3px solid var(--accent-strong); outline-offset: 1px; border-radius: 8px; }
+.rating .link-btn { margin-left: 8px; }
+.item-by-line { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Prehľad nákupov: dlaždice + pruhy (jedna miera = jeden odtieň, tenké pruhy so zaobleným koncom) */
+.stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat-tile { display: grid; gap: 2px; padding: 10px; border-radius: 12px; background: var(--bg-soft); }
+.stat-num { font-size: 22px; font-weight: 800; line-height: 1.1; }
+.stat-label { font-size: 12px; font-weight: 600; color: var(--text-dim); line-height: 1.3; }
+.bar-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bar-row { display: grid; grid-template-columns: minmax(0, 9em) 1fr 3em; align-items: center; gap: 10px; font-size: 13.5px; }
+.bar-label { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 10px; border-radius: 4px; background: var(--bg-soft); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
+.bar-value { text-align: right; font-weight: 700; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+#stats { display: grid; gap: 12px; }
+#stats .sub-title { margin-top: 6px; }

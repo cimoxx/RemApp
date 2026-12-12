@@ -32,6 +32,8 @@ const SHELL = [
   './js/views/home.js',
   './js/views/list.js',
   './js/views/list-form.js',
+  './js/views/share.js',
+  './js/kinds.js',
   './js/views/item-editor.js',
   './js/views/settings.js',
   './js/views/voice-review.js',
@@ -43,7 +45,10 @@ const SHELL = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
-  './icons/badge-96.png'
+  './icons/badge-96.png',
+  './icons/sc-list.png',
+  './icons/sc-mic.png',
+  './icons/sc-plus.png'
 ];
 
 self.addEventListener('install', event => {

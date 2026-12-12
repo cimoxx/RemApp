@@ -2,7 +2,7 @@
   "id": "./",
   "name": "RemApp – nákupné zoznamy",
   "short_name": "RemApp",
-  "description": "Rýchle zdieľané nákupné zoznamy s pamäťou minulých nákupov.",
+  "description": "Rýchle zdieľané zoznamy – nákupy, darčeky, výlety aj filmy – s pamäťou minulých nákupov.",
   "lang": "sk",
   "dir": "ltr",
   "start_url": "./",
@@ -11,10 +11,77 @@
   "orientation": "portrait",
   "background_color": "#f8fafc",
   "theme_color": "#10b981",
-  "categories": ["shopping", "productivity"],
+  "categories": [
+    "shopping",
+    "productivity"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Posledný zoznam",
+      "short_name": "Zoznam",
+      "description": "Otvorí naposledy použitý zoznam",
+      "url": "./#/last",
+      "icons": [
+        {
+          "src": "icons/sc-list.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Diktovať položky",
+      "short_name": "Diktovať",
+      "description": "Otvorí posledný zoznam a začne počúvať",
+      "url": "./#/last/voice",
+      "icons": [
+        {
+          "src": "icons/sc-mic.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Nový zoznam",
+      "short_name": "Nový",
+      "url": "./#/new",
+      "icons": [
+        {
+          "src": "icons/sc-plus.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

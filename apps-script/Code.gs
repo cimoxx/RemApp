@@ -20,9 +20,9 @@
  * prístup okamžite. UrlFetch (tokeninfo) sa volá iba pri prihlásení.
  */
 
-const BACKEND_VERSION = '1.2.0';
+const BACKEND_VERSION = '1.3.0';
 // Zvýš pri pridaní stĺpca do SCHEMA: ensureSchema_() potom raz doplní hlavičky v existujúcich hárkoch.
-const SCHEMA_VERSION = '2';
+const SCHEMA_VERSION = '3';
 const SESSION_DAYS = 30;
 const TOMBSTONE_DAYS = 30;
 const MAX_CHANGES = 500;
@@ -30,9 +30,10 @@ const LOCK_WAIT_MS = 20000;
 const CLOCK_SKEW_MS = 60 * 1000;
 
 const SCHEMA = {
-  // kind: '' = nákupný zoznam, 'other' = iný (darčeky, výlety, filmy) – bez oddelení a bez histórie
+  // kind: '' = nákupný zoznam; iné (bez oddelení a histórie): 'other', 'gifts', 'trips', 'movies'
   Lists: ['id', 'name', 'owner', 'shared', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'sharedChangedAt', 'serverAt', 'kind'],
-  Items: ['id', 'listId', 'name', 'qty', 'note', 'category', 'checked', 'checkedAt', 'order', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'serverAt'],
+  // createdBy = kto položku pridal; extra = JSON s poľami podľa typu zoznamu (pre koho, cena, dátum, hodnotenie)
+  Items: ['id', 'listId', 'name', 'qty', 'note', 'category', 'checked', 'checkedAt', 'order', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'serverAt', 'createdBy', 'extra'],
   History: ['key', 'owner', 'displayName', 'category', 'lastQty', 'lastNote', 'count', 'lastUsedAt', 'updatedAt', 'deleted', 'serverAt'],
   Prefs: ['owner', 'key', 'value', 'updatedAt', 'serverAt'],
   // Zariadenia s povolenými notifikáciami (FCM tokeny). Klientom sa nikdy neposielajú.
@@ -337,6 +338,30 @@ function clampTs_(v, now) {
   return Math.min(ts_(v) || now, now + CLOCK_SKEW_MS);
 }
 
+const LIST_KINDS = { '': 1, other: 1, gifts: 1, trips: 1, movies: 1 };
+function kind_(v) {
+  return LIST_KINDS[v] ? v : '';
+}
+
+/** Polia podľa typu zoznamu. Prijme objekt alebo JSON reťazec, vráti očistený JSON (alebo ''). */
+function extra_(v) {
+  let o;
+  try {
+    o = typeof v === 'string' ? JSON.parse(v || '{}') : v || {};
+  } catch (_) {
+    return '';
+  }
+  if (!o || typeof o !== 'object') return '';
+  const out = {};
+  const forWhom = str_(o.forWhom, 40);
+  if (forWhom) out.forWhom = forWhom;
+  const price = String(o.price == null ? '' : o.price).replace(',', '.');
+  if (/^\d{1,6}(\.\d{1,2})?$/.test(price)) out.price = price;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(o.date)) out.date = o.date;
+  if (/^[1-5]$/.test(String(o.rating))) out.rating = String(o.rating);
+  return Object.keys(out).length ? JSON.stringify(out) : '';
+}
+
 function category_(v) {
   return CATEGORIES.indexOf(v) >= 0 ? v : 'ine';
 }
@@ -400,6 +425,9 @@ function sync_(email, req) {
     delta.now = now;
     delta.full = full;
     delta.rejected = ctx.rejected;
+    // Mená pre iniciály „kto pridal“ (krstné meno z Google alebo prezývka z nastavení).
+    delta.people = {};
+    allowedEmails_(props).forEach(e => { delta.people[e] = profile_(db, props, e).name; });
     return delta;
   } finally {
     lock.releaseLock();
@@ -427,7 +455,7 @@ function applyLists_(db, ctx, changes) {
         deleted: false,
         sharedChangedAt: 0,
         serverAt: now,
-        kind: c.kind === 'other' ? 'other' : ''
+        kind: kind_(c.kind)
       });
       if (c.shared === true) ctx.events.push({ t: 'share', l: id });
       return;
@@ -444,7 +472,7 @@ function applyLists_(db, ctx, changes) {
     }
     const next = Object.assign({}, ex, {
       name: str_(c.name, 60) || ex.name,
-      kind: typeof c.kind === 'string' ? (c.kind === 'other' ? 'other' : '') : (ex.kind || ''),
+      kind: typeof c.kind === 'string' ? kind_(c.kind) : (ex.kind || ''),
       updatedAt: upd,
       updatedBy: email,
       deleted: c.deleted === true,
@@ -508,7 +536,9 @@ function applyItems_(db, ctx, changes) {
       updatedAt: upd,
       updatedBy: email,
       deleted: c.deleted === true,
-      serverAt: now
+      serverAt: now,
+      createdBy: ex ? ex.createdBy || '' : email, // autora určuje server
+      extra: 'extra' in c ? extra_(c.extra) : (ex ? ex.extra || '' : '')
     };
     tput_(db.Items, next);
 
@@ -530,7 +560,7 @@ function applyItems_(db, ctx, changes) {
  * zároveň zaručí, že položka zo súkromného zoznamu sa zapíše iba pod email vlastníka.
  */
 function recordHistory_(db, ctx, list, item, isNew) {
-  if (list.kind === 'other') return; // iné zoznamy (darčeky, filmy…) sa do návrhov neukladajú
+  if (list.kind) return; // nenákupné zoznamy (darčeky, filmy…) sa do návrhov neukladajú
   const key = normKey_(item.name);
   if (!key) return;
   const owner = list.shared ? SHARED_OWNER : list.owner;

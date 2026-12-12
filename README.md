@@ -180,6 +180,12 @@ Po každej zmene `Code.gs`: skopíruj nový súbor do Apps Scriptu, ulož, **spu
 
 Nový stĺpec `kind` v hárku `Lists` (`''` = nákupný, `other` = iný). Po vložení nového `Code.gs` stačí **nasadiť novú verziu** web appu: hlavičku doplní skript sám pri prvej synchronizácii (prípadne spusti `setup()`). Kým backend nie je aktualizovaný, prepínač „Nákupný zoznam“ sa po synchronizácii vráti späť.
 
+### 6c. Aktualizácia na backend v1.3 (typy zoznamov, autor položky)
+
+Nové stĺpce `Items.createdBy` a `Items.extra` (JSON s poľami podľa typu: pre koho, cena, dátum, hodnotenie), `Lists.kind` = `''` | `gifts` | `trips` | `movies` | `other`. Sync vracia aj `people` (krstné mená pre iniciály). Vlož nový `Code.gs` a **nasaď novú verziu**. Hlavičky doplní skript sám pri prvej synchronizácii.
+
+**Skratky a zdieľanie:** `manifest.json` má `shortcuts` (`#/last`, `#/last/voice`, `#/new`) a `share_target` (GET `?title=&text=&url=`). Prejavia sa až po preinštalovaní appky na ploche (Android) – odstráň ikonu a pridaj RemApp znova.
+
 ### 7. Push notifikácie (Firebase Cloud Messaging)
 
 Bez tohto kroku appka funguje normálne, len neposiela upozornenia.
