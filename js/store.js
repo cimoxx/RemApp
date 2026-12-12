@@ -110,13 +110,17 @@ export const getList = id => {
 
 export const isOwner = list => !!list && list.owner === state.me;
 
-export async function createList(name, shared) {
+/** Nákupný zoznam (oddelenia, história, návrhy) vs. iný – darčeky, výlety, filmy. */
+export const isShopping = l => !l || l.kind !== 'other';
+
+export async function createList(name, shared, kind = '') {
   const t = now();
   const row = {
     id: uuid(),
     name: capitalize(name).slice(0, 60) || 'Nový zoznam',
     owner: state.me,
     shared: !!shared,
+    kind: kind === 'other' ? 'other' : '',
     createdAt: t,
     updatedAt: t,
     updatedBy: state.me,
@@ -187,7 +191,8 @@ export async function addItem(listId, input) {
   const name = capitalize(String(input.name || '').trim()).slice(0, 80);
   if (!list || !name) return { status: 'invalid' };
   const key = normalize(name);
-  const h = mergedHistory().get(key);
+  // Iný zoznam: história nákupov sa nepoužíva (ani na doplnenie množstva či oddelenia).
+  const h = isShopping(list) ? mergedHistory().get(key) : null;
 
   const existing = itemsOf(listId).find(i => normalize(i.name) === key);
   if (existing && !existing.checked) return { status: 'exists', item: existing };
@@ -205,7 +210,7 @@ export async function addItem(listId, input) {
     name: h && normalize(h.displayName) === key ? h.displayName : name,
     qty: input.qty || (h ? h.lastQty : '') || '',
     note: input.note ?? (h ? h.lastNote : '') ?? '',
-    category: input.category || (h && h.category) || guessCategory(name),
+    category: isShopping(list) ? input.category || (h && h.category) || guessCategory(name) : 'ine',
     checked: false,
     checkedAt: 0,
     order: t,
@@ -255,6 +260,7 @@ export async function clearChecked(listId) {
  * fungovali aj offline. Pri ďalšej synchronizácii ju prepíše verzia zo servera.
  */
 function localHistory(list, item, isNew) {
+  if (!isShopping(list)) return []; // iné zoznamy sa do histórie neukladajú (ako recordHistory_ na serveri)
   const key = normalize(item.name);
   const owner = list.shared ? SHARED : list.owner;
   const hk = `${owner}|${key}`;

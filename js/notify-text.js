@@ -54,6 +54,10 @@
       }
       case 'done': {
         const n = count ? ' (' + count + ' ' + plural(count, 'položka', 'položky', 'položiek') + ')' : '';
+        if (d.listKind === 'other') {
+          if (g === 'm' || g === 'f') return { title, body: who + ' ' + (g === 'f' ? 'odškrtla' : 'odškrtol') + ' všetko ✓' + n };
+          return { title, body: 'Všetko je hotové ✓' + n + ' – ' + who };
+        }
         if (g === 'm' || g === 'f') return { title, body: who + ' ' + (g === 'f' ? 'dokončila' : 'dokončil') + ' nákup ✓' + n };
         return { title, body: 'Nákup je dokončený ✓' + n + ' – ' + who };
       }

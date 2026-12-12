@@ -20,7 +20,9 @@
  * prístup okamžite. UrlFetch (tokeninfo) sa volá iba pri prihlásení.
  */
 
-const BACKEND_VERSION = '1.1.0';
+const BACKEND_VERSION = '1.2.0';
+// Zvýš pri pridaní stĺpca do SCHEMA: ensureSchema_() potom raz doplní hlavičky v existujúcich hárkoch.
+const SCHEMA_VERSION = '2';
 const SESSION_DAYS = 30;
 const TOMBSTONE_DAYS = 30;
 const MAX_CHANGES = 500;
@@ -28,7 +30,8 @@ const LOCK_WAIT_MS = 20000;
 const CLOCK_SKEW_MS = 60 * 1000;
 
 const SCHEMA = {
-  Lists: ['id', 'name', 'owner', 'shared', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'sharedChangedAt', 'serverAt'],
+  // kind: '' = nákupný zoznam, 'other' = iný (darčeky, výlety, filmy) – bez oddelení a bez histórie
+  Lists: ['id', 'name', 'owner', 'shared', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'sharedChangedAt', 'serverAt', 'kind'],
   Items: ['id', 'listId', 'name', 'qty', 'note', 'category', 'checked', 'checkedAt', 'order', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'serverAt'],
   History: ['key', 'owner', 'displayName', 'category', 'lastQty', 'lastNote', 'count', 'lastUsedAt', 'updatedAt', 'deleted', 'serverAt'],
   Prefs: ['owner', 'key', 'value', 'updatedAt', 'serverAt'],
@@ -212,6 +215,22 @@ function sheet_(ss, name) {
   return sh;
 }
 
+/** Raz po aktualizácii skriptu doplní nové stĺpce do hlavičiek existujúcich hárkov. */
+function ensureSchema_(store, props) {
+  if (props.SCHEMA_V === SCHEMA_VERSION) return;
+  const ss = spreadsheet_();
+  Object.keys(SCHEMA).forEach(name => {
+    const headers = SCHEMA[name];
+    const sh = sheet_(ss, name);
+    const cur = sh.getRange(1, 1, 1, headers.length).getValues()[0];
+    if (cur.join('|') !== headers.join('|')) {
+      sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+      sh.getRange(1, 1, sh.getMaxRows(), headers.length).setNumberFormat('@');
+    }
+  });
+  store.setProperty('SCHEMA_V', SCHEMA_VERSION);
+}
+
 function toCell_(col, v) {
   if (BOOL_COLS[col]) return v ? true : false;
   if (NUM_COLS[col]) return Number(v) || 0;
@@ -354,6 +373,7 @@ function sync_(email, req) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(LOCK_WAIT_MS)) throw fail_('busy', 'Server je práve zaneprázdnený. Skúsim to znova.');
   try {
+    ensureSchema_(store, props);
     const now = Date.now();
     const db = loadAll_();
     const ctx = { email: email, now: now, rejected: [], force: { lists: {}, items: {}, revoke: {} }, events: [], checkedLists: {} };
@@ -406,7 +426,8 @@ function applyLists_(db, ctx, changes) {
         updatedBy: email,
         deleted: false,
         sharedChangedAt: 0,
-        serverAt: now
+        serverAt: now,
+        kind: c.kind === 'other' ? 'other' : ''
       });
       if (c.shared === true) ctx.events.push({ t: 'share', l: id });
       return;
@@ -423,6 +444,7 @@ function applyLists_(db, ctx, changes) {
     }
     const next = Object.assign({}, ex, {
       name: str_(c.name, 60) || ex.name,
+      kind: typeof c.kind === 'string' ? (c.kind === 'other' ? 'other' : '') : (ex.kind || ''),
       updatedAt: upd,
       updatedBy: email,
       deleted: c.deleted === true,
@@ -508,6 +530,7 @@ function applyItems_(db, ctx, changes) {
  * zároveň zaručí, že položka zo súkromného zoznamu sa zapíše iba pod email vlastníka.
  */
 function recordHistory_(db, ctx, list, item, isNew) {
+  if (list.kind === 'other') return; // iné zoznamy (darčeky, filmy…) sa do návrhov neukladajú
   const key = normKey_(item.name);
   if (!key) return;
   const owner = list.shared ? SHARED_OWNER : list.owner;
@@ -606,6 +629,9 @@ function publicRow_(name, r) {
 function setup() {
   const ss = spreadsheet_();
   Object.keys(SCHEMA).forEach(name => sheet_(ss, name));
+  const st = PropertiesService.getScriptProperties();
+  st.deleteProperty('SCHEMA_V');
+  ensureSchema_(st, st.getProperties());
   const handlers = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction());
   if (handlers.indexOf('purge') < 0) ScriptApp.newTrigger('purge').timeBased().everyWeeks(1).onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(3).create();
   if (handlers.indexOf('flushNotifications') < 0) ScriptApp.newTrigger('flushNotifications').timeBased().everyMinutes(1).create();
@@ -857,7 +883,7 @@ function buildPayload_(db, props, ev, group) {
   const list = tget_(db.Lists, ev.l);
   if (!list || list.deleted || !list.shared || !canSeeList_(list, ev.to)) return null;
   const who = profile_(db, props, ev.a);
-  const data = { type: ev.t, listId: list.id, listName: list.name, actor: who.name, gender: who.gender, count: '0', names: '[]', at: String(Date.now()) };
+  const data = { type: ev.t, listId: list.id, listName: list.name, listKind: list.kind || '', actor: who.name, gender: who.gender, count: '0', names: '[]', at: String(Date.now()) };
   if (ev.t === 'add') {
     const seen = {};
     const items = [];

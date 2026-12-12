@@ -18,11 +18,28 @@ function shareToggle(checked) {
     </label>`;
 }
 
+const SHOP_HELP_ON = 'Položky sa zoradia podľa oddelení a appka si ich pamätá pre návrhy.';
+const SHOP_HELP_OFF = 'Napr. darčeky, výlety, filmy: bez oddelení, položky sa neukladajú do návrhov.';
+
+function shopToggle(checked) {
+  return `
+    <label class="toggle-row">
+      <span class="toggle-text">
+        <span class="toggle-label">Nákupný zoznam</span>
+        <span class="toggle-help" data-shop-help>${checked ? SHOP_HELP_ON : SHOP_HELP_OFF}</span>
+      </span>
+      <input type="checkbox" class="switch" name="shopping" ${checked ? 'checked' : ''}>
+    </label>`;
+}
+
 function wireHelp(root) {
   const input = root.querySelector('[name=shared]');
-  if (!input) return;
-  input.addEventListener('change', () => {
+  input?.addEventListener('change', () => {
     root.querySelector('[data-help]').textContent = input.checked ? SHARE_HELP_ON : SHARE_HELP_OFF;
+  });
+  const shop = root.querySelector('[name=shopping]');
+  shop?.addEventListener('change', () => {
+    root.querySelector('[data-shop-help]').textContent = shop.checked ? SHOP_HELP_ON : SHOP_HELP_OFF;
   });
 }
 
@@ -36,6 +53,7 @@ export function openListForm({ onCreated } = {}) {
           <input class="input" name="name" maxlength="60" placeholder="napr. Lidl, Drogéria, Chata" required autocomplete="off" enterkeyhint="done">
         </label>
         ${shareToggle(true)}
+        ${shopToggle(true)}
         <button type="submit" class="btn btn-primary btn-block">Vytvoriť zoznam</button>
       </form>`
   });
@@ -46,7 +64,7 @@ export function openListForm({ onCreated } = {}) {
     e.preventDefault();
     const name = form.name.value.trim();
     if (!name) return;
-    const list = await store.createList(name, form.shared.checked);
+    const list = await store.createList(name, form.shared.checked, form.shopping.checked ? '' : 'other');
     await s.close();
     onCreated && onCreated(list);
   });
@@ -67,6 +85,7 @@ export function openListSettings(listId, { onDeleted } = {}) {
         </label>
         ${owner ? shareToggle(l.shared) : `
           <div class="info-row">${icon('users')}<span>Zdieľaný zoznam. Vlastník: <b>${escapeHtml(l.owner)}</b>. Zdieľanie môže vypnúť iba vlastník.</span></div>`}
+        ${shopToggle(store.isShopping(l))}
         <label class="toggle-row">
           <span class="toggle-text">
             <span class="toggle-label">Skryť zoznam</span>
@@ -86,7 +105,7 @@ export function openListSettings(listId, { onDeleted } = {}) {
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    const patch = { name: form.name.value.trim() || l.name };
+    const patch = { name: form.name.value.trim() || l.name, kind: form.shopping.checked ? '' : 'other' };
     if (owner) patch.shared = form.shared.checked;
     const sharingChanged = owner && patch.shared !== l.shared;
     const hide = form.hidden.checked;
@@ -102,6 +121,7 @@ export function openListSettings(listId, { onDeleted } = {}) {
       return;
     }
     if (sharingChanged) toast(patch.shared ? 'Zoznam je teraz zdieľaný s partnerom.' : 'Zoznam je teraz súkromný.', { type: 'success' });
+    else if (patch.kind !== (l.kind || '')) toast(patch.kind ? 'Zoznam je teraz bez oddelení a návrhov.' : 'Zoznam je teraz nákupný.', { type: 'success' });
   });
 
   s.root.querySelector('[data-act=clear]')?.addEventListener('click', async () => {

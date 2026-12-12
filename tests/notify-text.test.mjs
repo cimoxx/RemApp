@@ -36,3 +36,8 @@ test('dve správy z toho istého zoznamu sa v telefóne zlúčia do jednej', () 
   assert.equal(merge({ type: 'done', listId: 'L1' }, add(1, ['B'])).count, '1');
   assert.equal(merge(null, add(1, ['B'])).count, '1');
 });
+
+test('iný zoznam (darčeky, filmy): dokončenie bez slova nákup', () => {
+  assert.equal(build({ type: 'done', listKind: 'other', listName: 'Filmy', actor: 'Zuzka', gender: 'f', count: '3' }).body, 'Zuzka odškrtla všetko ✓ (3 položky)');
+  assert.equal(build({ type: 'done', listKind: 'other', listName: 'Filmy', actor: 'Peťo', gender: '', count: '1' }).body, 'Všetko je hotové ✓ (1 položka) – Peťo');
+});

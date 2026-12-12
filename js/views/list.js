@@ -73,7 +73,8 @@ export function mountList(root, ctx, listId) {
   let flashId = null;
   let gesture = null;
   let renderPending = false;
-  let settleId = null; // položka, ktorá sa po potiahnutí jemne „usadí“ na novom mieste
+  let settleId = null;
+  let shop = store.isShopping(store.getList(listId)); // nákupný zoznam (oddelenia, návrhy) vs. iný // položka, ktorá sa po potiahnutí jemne „usadí“ na novom mieste
 
   $('[data-act=back]').addEventListener('click', () => ctx.back());
   $('[data-act=settings]').addEventListener('click', () => openListSettings(listId, { onDeleted: () => ctx.navigate('#/', { replace: true }) }));
@@ -100,6 +101,7 @@ export function mountList(root, ctx, listId) {
       return;
     }
     $('#lt-name').textContent = list.name;
+    shop = store.isShopping(list);
     const items = store.itemsOf(listId);
     const open = items.filter(i => !i.checked);
     const done = items.filter(i => i.checked).sort((a, b) => b.checkedAt - a.checkedAt);
@@ -110,7 +112,9 @@ export function mountList(root, ctx, listId) {
       html = `<div class="state">
           <div class="state-emoji" aria-hidden="true">📝</div>
           <p class="state-title">Zoznam je prázdny</p>
-          <p class="state-text">Napíš dole, čo treba kúpiť, a stlač Enter. Častú položku pridáš jedným ťuknutím na čip.</p>
+          <p class="state-text">${shop
+            ? 'Napíš dole, čo treba kúpiť, a stlač Enter. Častú položku pridáš jedným ťuknutím na čip.'
+            : 'Napíš dole, čo si chceš zapísať, a stlač Enter.'}</p>
         </div>`;
     } else {
       const groups = new Map();
@@ -118,21 +122,26 @@ export function mountList(root, ctx, listId) {
         if (!groups.has(it.category)) groups.set(it.category, []);
         groups.get(it.category).push(it);
       }
-      for (const key of store.categoryOrder()) {
+      if (!shop) {
+        // Iný zoznam: bez oddelení, v poradí pridania.
+        groups.clear();
+        if (open.length) groups.set('*', open);
+      }
+      for (const key of shop ? store.categoryOrder() : ['*']) {
         const g = groups.get(key);
         if (!g) continue;
-        const c = categoryOf(key);
+        const c = shop ? categoryOf(key) : { label: 'Položky' };
         g.sort((a, b) => a.order - b.order);
         // Bez nadpisu oddelenia (ikona je pri položke) = viac položiek na obrazovke.
         html += `<section class="group" aria-label="${escapeHtml(c.label)}">${g.map(itemRow).join('')}</section>`;
       }
       if (!open.length) {
-        html += `<div class="state state-compact"><div class="state-emoji" aria-hidden="true">🎉</div><p class="state-title">Všetko je v košíku</p></div>`;
+        html += `<div class="state state-compact"><div class="state-emoji" aria-hidden="true">🎉</div><p class="state-title">${shop ? 'Všetko je v košíku' : 'Všetko je hotové'}</p></div>`;
       }
       if (done.length) {
         html += `<section class="group group-done">
             <div class="group-title group-title-done">
-              <span>V košíku <span class="group-count">${done.length}</span></span>
+              <span>${shop ? 'V košíku' : 'Hotové'} <span class="group-count">${done.length}</span></span>
               <button type="button" class="link-btn link-danger" data-act="clear">Vymazať odškrtnuté</button>
             </div>
             ${done.map(itemRow).join('')}
@@ -140,7 +149,7 @@ export function mountList(root, ctx, listId) {
       }
     }
     const showTip = open.length > 0 && !seen(TIP_KEY);
-    itemsEl.innerHTML = (showTip ? TIP_HTML : '') + html;
+    itemsEl.innerHTML = (showTip ? (shop ? TIP_HTML : TIP_HTML.replace('= kúpené', '= hotové')) : '') + html;
     settleId = null;
     if (showTip && !nudgedThisSession && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       // Jednorazová ukážka: prvá položka sa jemne pohne doprava (Kúpené) a doľava (Zmazať).
@@ -168,15 +177,16 @@ export function mountList(root, ctx, listId) {
     const meta = [it.note].filter(Boolean).map(escapeHtml).join(' · ');
     const c = categoryOf(it.category);
     const settle = settleId === it.id ? ' settle' : '';
+    const doneWord = shop ? 'Kúpené' : 'Hotovo';
     return `
       <div class="item-row${it.checked ? ' is-checked' : ''}${settle}" data-id="${escapeHtml(it.id)}">
-        <div class="item-swipe-bg item-swipe-done" aria-hidden="true">${icon(it.checked ? 'back' : 'check')}<span>${it.checked ? 'Vrátiť' : 'Kúpené'}</span></div>
+        <div class="item-swipe-bg item-swipe-done" aria-hidden="true">${icon(it.checked ? 'back' : 'check')}<span>${it.checked ? 'Vrátiť' : doneWord}</span></div>
         <div class="item-swipe-bg item-swipe-del" aria-hidden="true">${icon('trash')}<span>Zmazať</span></div>
         <div class="item-content" role="button" tabindex="0"
-          aria-label="${escapeHtml(it.name)}${it.qty ? ', ' + escapeHtml(it.qty) : ''}${it.checked ? ', kúpené' : ''}. Upraviť"
-          aria-description="Medzerník označí ako kúpené, Delete zmaže.">
+          aria-label="${escapeHtml(it.name)}${it.qty ? ', ' + escapeHtml(it.qty) : ''}${it.checked ? (shop ? ', kúpené' : ', hotové') : ''}. Upraviť"
+          aria-description="Medzerník označí ako ${shop ? 'kúpené' : 'hotové'}, Delete zmaže.">
           <button type="button" class="check" data-act="toggle" role="checkbox" aria-checked="${it.checked}"
-            aria-label="${it.checked ? 'Vrátiť do zoznamu' : 'Označiť ako kúpené'}: ${escapeHtml(it.name)}">${icon('check')}</button>
+            aria-label="${it.checked ? 'Vrátiť do zoznamu' : shop ? 'Označiť ako kúpené' : 'Označiť ako hotové'}: ${escapeHtml(it.name)}">${icon('check')}</button>
           <span class="item-main">
             <span class="item-title">
               <span class="item-name">${escapeHtml(it.name)}</span>
@@ -184,12 +194,17 @@ export function mountList(root, ctx, listId) {
             ${meta ? `<span class="item-note">${meta}</span>` : ''}
           </span>
           ${it.qty ? `<span class="item-qty">${escapeHtml(it.qty)}</span>` : ''}
-          <span class="item-cat" title="${escapeHtml(c.label)}" aria-hidden="true">${c.emoji}</span>
+          ${shop ? `<span class="item-cat" title="${escapeHtml(c.label)}" aria-hidden="true">${c.emoji}</span>` : ''}
         </div>
       </div>`;
   }
 
   function renderChips() {
+    if (!shop) {
+      chipsEl.innerHTML = '';
+      chipsEl.hidden = true;
+      return;
+    }
     const merged = hist();
     const chips = topItems(merged, { exclude: openKeys(), limit: 14 });
     chipsEl.innerHTML = chips.length
@@ -200,7 +215,7 @@ export function mountList(root, ctx, listId) {
 
   function renderSuggest() {
     const q = input.value.trim();
-    suggestions = q ? suggest(q, hist(), { exclude: openKeys(), limit: 5 }) : [];
+    suggestions = q && shop ? suggest(q, hist(), { exclude: openKeys(), limit: 5 }) : [];
     if (active >= suggestions.length) active = -1;
     chipsEl.hidden = !!q || !chipsEl.innerHTML;
     if (!suggestions.length) {

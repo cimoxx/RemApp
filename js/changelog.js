@@ -1,6 +1,15 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.8.0',
+    date: '2026-12-12',
+    changes: [
+      'Nenákupné zoznamy: v nastaveniach zoznamu (aj pri vytváraní) vypni „Nákupný zoznam“. Hodí sa na darčeky, výlety či filmy.',
+      'V takom zozname sú položky v poradí pridania, bez oddelení a ikon. Neukladajú sa do návrhov a nezobrazujú sa pri nich čipy ani návrhy z nákupov.',
+      'Odškrtnuté sú v sekcii „Hotové“ a úprava položky nemá výber oddelenia.'
+    ]
+  },
+  {
     version: '1.7.1',
     date: '2026-12-12',
     changes: [

@@ -391,6 +391,37 @@ try {
   await b.page.waitForSelector('.item-row:has-text("Offline položka")');
   step('B: dostal položku pridanú offline');
 
+  // ---------------------------------------------------------------- iný (nenákupný) zoznam
+  {
+    await a.page.goto(BASE + '#/');
+    await a.page.click('[data-act=new]');
+    await a.page.fill('.sheet input[name=name]', 'Filmy');
+    await a.page.click('.sheet .toggle-row:has-text("Nákupný zoznam") .switch');
+    await a.page.click('.sheet button[type=submit]');
+    await a.page.waitForSelector('#add-input');
+    await addItems(a.page, ['Duna 2', 'Amélia', 'interstellar']);
+    await a.page.waitForSelector('.item-row:has-text("Interstellar")');
+    assert.equal(await a.page.$$eval('.item-cat', els => els.length), 0, 'bez ikon oddelení');
+    assert.deepEqual(await rowNames(a.page), ['Duna 2', 'Amélia', 'Interstellar'], 'v poradí pridania, nie podľa oddelení');
+    assert.equal(await a.page.isHidden('#chips'), true, 'bez čipov z histórie nákupov');
+    await a.page.fill('#add-input', 'mli');
+    await sleep(200);
+    assert.equal(await a.page.isHidden('#suggest'), true, 'bez návrhov z nákupov');
+    await a.page.fill('#add-input', '');
+    await a.page.tap('.item-row:has-text("Amélia") .check');
+    await a.page.waitForSelector('.group-title-done:has-text("Hotové")');
+    await a.page.tap('.item-row:has-text("Duna") .item-name');
+    await a.page.waitForSelector('.sheet [name=name]');
+    assert.equal(await a.page.$('.sheet [name=category]'), null, 'úprava bez oddelenia');
+    await sleep(450); // dobehne animácia otvorenia
+    if (await a.page.$('.sheet')) await a.page.keyboard.press('Escape');
+    await a.page.waitForSelector('.sheet', { state: 'detached' });
+    await synced(a.page);
+    await shot(a.page, '15-other-list');
+    assert.ok(!be.sheets.History.data.some(r => /Duna|Amélia|Interstellar/.test(String(r[2]))), 'do histórie sa nič neuložilo');
+    step('Iný zoznam: bez oddelení, čipov a návrhov, sekcia „Hotové“, nič v histórii');
+  }
+
   // ---------------------------------------------------------------- nastavenia
   await openSettings(a.page, 'history');
   await a.page.waitForSelector('.hist-row');

@@ -176,6 +176,10 @@ Súbor `.nojekyll` v koreni vypína spracovanie cez Jekyll, takže GitHub Pages 
 
 Po každej zmene `Code.gs`: skopíruj nový súbor do Apps Scriptu, ulož, **spusti `setup()`** (vytvorí nové hárky `Devices`, `Queue` a minútový trigger `flushNotifications`) a nasaď **Deploy → Manage deployments → ✏️ → New version**.
 
+### 6b. Aktualizácia na backend v1.2 (nenákupné zoznamy)
+
+Nový stĺpec `kind` v hárku `Lists` (`''` = nákupný, `other` = iný). Po vložení nového `Code.gs` stačí **nasadiť novú verziu** web appu: hlavičku doplní skript sám pri prvej synchronizácii (prípadne spusti `setup()`). Kým backend nie je aktualizovaný, prepínač „Nákupný zoznam“ sa po synchronizácii vráti späť.
+
 ### 7. Push notifikácie (Firebase Cloud Messaging)
 
 Bez tohto kroku appka funguje normálne, len neposiela upozornenia.

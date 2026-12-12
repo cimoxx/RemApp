@@ -9,6 +9,7 @@ const QTY_PRESETS = ['1 ks', '2 ks', '3 ks', '6 ks', '500 g', '1 kg', '1 l', '1 
 export function openItemEditor(itemId) {
   const it = store.state.items.get(itemId);
   if (!it || it.deleted) return;
+  const shop = store.isShopping(store.getList(it.listId)); // iný zoznam: bez oddelení a rýchlych množstiev
   const order = store.categoryOrder();
   const cats = order.map(k => CATEGORIES.find(c => c.key === k));
 
@@ -22,16 +23,16 @@ export function openItemEditor(itemId) {
         </label>
         <label class="field">
           <span class="field-label">Množstvo</span>
-          <input class="input" name="qty" maxlength="24" value="${escapeHtml(it.qty)}" placeholder="napr. 2 ks, 1 kg" autocomplete="off">
+          <input class="input" name="qty" maxlength="24" value="${escapeHtml(it.qty)}" placeholder="${shop ? 'napr. 2 ks, 1 kg' : 'nepovinné'}" autocomplete="off">
         </label>
-        <div class="preset-row" role="group" aria-label="Rýchle množstvo">
+        ${shop ? `<div class="preset-row" role="group" aria-label="Rýchle množstvo">
           ${QTY_PRESETS.map(q => `<button type="button" class="chip chip-sm${q === it.qty ? ' is-on' : ''}" data-qty="${q}">${q}</button>`).join('')}
-        </div>
+        </div>` : ''}
         <label class="field">
           <span class="field-label">Poznámka</span>
-          <input class="input" name="note" maxlength="140" value="${escapeHtml(it.note)}" placeholder="napr. bez laktózy" autocomplete="off">
+          <input class="input" name="note" maxlength="140" value="${escapeHtml(it.note)}" placeholder="${shop ? 'napr. bez laktózy' : 'napr. odkaz, cena, termín'}" autocomplete="off">
         </label>
-        <fieldset class="field">
+        ${shop ? `<fieldset class="field">
           <legend class="field-label">Oddelenie</legend>
           <div class="cat-grid">
             ${cats.map(c => `
@@ -40,14 +41,14 @@ export function openItemEditor(itemId) {
                 <span><span aria-hidden="true">${c.emoji}</span> ${escapeHtml(c.label)}</span>
               </label>`).join('')}
           </div>
-        </fieldset>
+        </fieldset>` : ''}
         <button type="submit" class="btn btn-primary btn-block">Uložiť</button>
         <button type="button" class="btn btn-danger-ghost btn-block" data-act="delete">${icon('trash')}<span>Zmazať položku</span></button>
       </form>`
   });
 
   const form = s.root.querySelector('[data-form]');
-  s.root.querySelector('.preset-row').addEventListener('click', e => {
+  s.root.querySelector('.preset-row')?.addEventListener('click', e => {
     const b = e.target.closest('[data-qty]');
     if (!b) return;
     form.qty.value = b.dataset.qty;
@@ -60,7 +61,7 @@ export function openItemEditor(itemId) {
       name: form.name.value.trim() || it.name,
       qty: form.qty.value.trim(),
       note: form.note.value.trim(),
-      category: form.category.value || it.category
+      category: (form.category && form.category.value) || it.category
     });
     s.close();
   });
