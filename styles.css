@@ -89,6 +89,7 @@ html.locked .app { visibility: hidden; }
   flex-direction: column;
   background: var(--bg-main);
   outline: none;
+  position: relative; /* kotva pre plávajúce tlačidlo */
 }
 
 @media (min-width: 600px) {
@@ -152,7 +153,44 @@ html.locked .app { visibility: hidden; }
   position: relative;
   z-index: 5;
 }
-.dock-home { padding-top: 12px; }
+/* Plávajúce tlačidlo „Nový zoznam“ (prehľad) */
+#home-main { padding-bottom: 100px; } /* posledná karta nesmie skončiť pod tlačidlom */
+.fab-wrap {
+  position: absolute;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  z-index: 20;
+}
+.fab {
+  height: 56px;
+  min-width: 56px;
+  padding: 0 20px 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 15.5px;
+  font-weight: 800;
+  box-shadow: 0 6px 18px rgba(5, 150, 105, 0.35), 0 2px 6px rgba(15, 23, 42, 0.12);
+  cursor: pointer;
+  transition: padding 0.22s ease, transform 0.12s ease, box-shadow 0.2s ease;
+}
+.fab .icon { width: 24px; height: 24px; flex-shrink: 0; }
+.fab-label {
+  max-width: 140px;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 0.22s ease, opacity 0.15s ease;
+}
+.fab.is-compact { padding: 0 16px; gap: 0; }
+.fab.is-compact .fab-label { max-width: 0; opacity: 0; }
+.fab:active { transform: scale(0.96); }
+.fab:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .fab, .fab-label { transition: none; } }
 
 /* ------------------------------------------------------------ BUTTONS */
 
@@ -785,7 +823,7 @@ html.locked .app { visibility: hidden; }
 .info-row.info-warn { background: var(--gold-soft); }
 .info-row.info-warn .icon { color: var(--gold); }
 
-.settings { display: grid; gap: 12px; align-content: start; }
+.settings { display: grid; gap: 12px; align-content: start; grid-auto-rows: max-content; } /* riadky sa nesmú zmačkať (overflow: hidden by ich stiahol na 0) */
 .card {
   background: var(--bg-card);
   border: 1px solid var(--border);

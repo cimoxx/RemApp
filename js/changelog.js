@@ -1,6 +1,14 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.7.1',
+    date: '2026-12-12',
+    changes: [
+      'Nový zoznam pridáš plávajúcim tlačidlom vpravo dole. Pri posúvaní nadol sa zmenší na „+“, takže nezaberá miesto.',
+      'Oprava: v nastaveniach sa zobrazuje „Odhlásiť sa“ (na menších obrazovkách bolo zmačkané na tenkú čiaru).'
+    ]
+  },
+  {
     version: '1.7.0',
     date: '2026-12-11',
     changes: [

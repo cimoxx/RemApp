@@ -23,14 +23,23 @@ export function mountHome(root, ctx) {
       </div>
     </header>
     <main class="scroll" id="home-main"></main>
-    <div class="dock dock-home">
-      <button type="button" class="btn btn-primary btn-block" data-act="new">${icon('plus')}<span>Nový zoznam</span></button>
+    <div class="fab-wrap">
+      <button type="button" class="fab" data-act="new" aria-label="Nový zoznam">${icon('plus')}<span class="fab-label" aria-hidden="true">Nový zoznam</span></button>
     </div>`;
 
   const main = root.querySelector('#home-main');
   root.querySelector('[data-slot=sync]').replaceWith(ctx.syncPill);
   hidden.bindSecretEntry(root.querySelector('.brand'));
   root.querySelector('[data-act=new]').addEventListener('click', () => openListForm({ onCreated: l => ctx.navigate(`#/list/${l.id}`) }));
+  // Plávajúce tlačidlo: pri posúvaní nadol sa zmenší na „+“, pri posúvaní nahor sa znova rozšíri.
+  const fab = root.querySelector('.fab');
+  let lastTop = 0;
+  main.addEventListener('scroll', () => {
+    const top = main.scrollTop;
+    if (Math.abs(top - lastTop) < 6) return;
+    fab.classList.toggle('is-compact', top > lastTop && top > 24);
+    lastTop = top;
+  }, { passive: true });
 
   main.addEventListener('click', e => {
     const btn = e.target.closest('[data-act]');
