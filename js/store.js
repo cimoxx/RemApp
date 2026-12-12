@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import { uuid, now, normalize, capitalize } from './util.js';
 import { guessCategory, normalizeOrder } from './categories.js';
-import { mergeHistory } from './history.js';
+import { mergeHistory, historyToForget } from './history.js';
 
 export const SHARED = '*';
 
@@ -137,7 +137,14 @@ export async function updateList(id, patch) {
   const next = { ...l, ...patch, updatedAt: now(), updatedBy: state.me };
   if (!isOwner(l)) next.shared = l.shared; // zdieľanie mení iba vlastník (server to vynúti tiež)
   if ('name' in patch) next.name = capitalize(patch.name).slice(0, 60) || l.name;
+  // Prepnutie na nenákupný zoznam: jeho položky zmiznú aj z návrhov (okrem tých, ktoré sú
+  // aj v inom nákupnom zozname). Zmazanie histórie sa pošle na server ako pri ručnom mazaní.
+  const forget = patch.kind === 'other' && isShopping(l)
+    ? historyToForget({ list: l, lists: state.lists.values(), items: state.items.values(), history: state.history.values() })
+    : [];
   await commit('lists', next);
+  for (const r of forget) await commit('history', { ...r, deleted: true, count: 0, updatedAt: now() });
+  return { forgotten: forget.length };
 }
 
 export async function deleteList(id) {

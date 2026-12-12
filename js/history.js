@@ -65,3 +65,28 @@ export function topItems(merged, { exclude = new Set(), limit = 12, ref = Date.n
     .slice(0, limit)
     .map(x => x.h);
 }
+
+/**
+ * Záznamy histórie, ktoré zmiznú, keď sa zoznam prepne na nenákupný (darčeky, filmy…):
+ * názvy jeho položiek v rozsahu zoznamu (spoločná história pri zdieľanom, vlastníkova pri
+ * súkromnom). Názov, ktorý je aj v inom nákupnom zozname s tým istým rozsahom, ostáva.
+ */
+export function historyToForget({ list, lists, items, history }) {
+  if (!list) return [];
+  const scope = list.shared ? '*' : list.owner;
+  const shopping = l => l && !l.deleted && l.kind !== 'other';
+  const sameScope = l => (scope === '*' ? l.shared : !l.shared && l.owner === list.owner);
+  const byId = new Map([...lists].map(l => [l.id, l]));
+  const elsewhere = new Set();
+  const mine = new Set();
+  for (const it of items) {
+    if (it.deleted) continue;
+    const k = normalize(it.name);
+    if (it.listId === list.id) mine.add(k);
+    else {
+      const l = byId.get(it.listId);
+      if (l && l.id !== list.id && shopping(l) && sameScope(l)) elsewhere.add(k);
+    }
+  }
+  return [...history].filter(h => !h.deleted && h.owner === scope && mine.has(h.key) && !elsewhere.has(h.key));
+}

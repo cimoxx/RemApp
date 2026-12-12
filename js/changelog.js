@@ -1,6 +1,13 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.8.1',
+    date: '2026-12-12',
+    changes: [
+      'Keď zoznam prepneš na nenákupný, jeho položky zmiznú aj z návrhov. Ostanú len tie, ktoré máš aj v inom nákupnom zozname (napr. mlieko v Lidli).'
+    ]
+  },
+  {
     version: '1.8.0',
     date: '2026-12-12',
     changes: [

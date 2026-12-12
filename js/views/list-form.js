@@ -110,7 +110,7 @@ export function openListSettings(listId, { onDeleted } = {}) {
     const sharingChanged = owner && patch.shared !== l.shared;
     const hide = form.hidden.checked;
     const hideChanged = hide !== hidden.isHidden(listId);
-    await store.updateList(listId, patch);
+    const res = await store.updateList(listId, patch);
     await s.close();
     if (hideChanged) {
       if (hide && !hidden.hasPin() && !(await hidden.setupPin())) return toast('Zoznam ostal viditeľný – PIN nebol nastavený.');
@@ -121,7 +121,11 @@ export function openListSettings(listId, { onDeleted } = {}) {
       return;
     }
     if (sharingChanged) toast(patch.shared ? 'Zoznam je teraz zdieľaný s partnerom.' : 'Zoznam je teraz súkromný.', { type: 'success' });
-    else if (patch.kind !== (l.kind || '')) toast(patch.kind ? 'Zoznam je teraz bez oddelení a návrhov.' : 'Zoznam je teraz nákupný.', { type: 'success' });
+    else if (patch.kind !== (l.kind || '')) {
+      const n = (res && res.forgotten) || 0;
+      const gone = n ? ` Z návrhov ${n === 1 ? 'zmizla 1 položka' : n <= 4 ? `zmizli ${n} položky` : `zmizlo ${n} položiek`}.` : '';
+      toast(patch.kind ? `Zoznam je teraz bez oddelení a návrhov.${gone}` : 'Zoznam je teraz nákupný.', { type: 'success' });
+    }
   });
 
   s.root.querySelector('[data-act=clear]')?.addEventListener('click', async () => {

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalize, parseQuickInput, plural, capitalize } from '../js/util.js';
 import { guessCategory, normalizeOrder, DEFAULT_ORDER } from '../js/categories.js';
-import { mergeHistory, suggest, topItems } from '../js/history.js';
+import { mergeHistory, suggest, topItems, historyToForget } from '../js/history.js';
 
 const DAY = 864e5;
 const NOW = 1_800_000_000_000;
@@ -157,4 +157,23 @@ test('hlas: automatická oprava zle vyslovených názvov', () => {
   const merged = new Map([['domaci kecup babicky', { key: 'domaci kecup babicky', displayName: 'Domáci kečup babičky', count: 3 }]]);
   assert.equal(autocorrect('domáci kečup babišky', merged), 'Domáci kečup babičky', 'podľa histórie');
   assert.equal(autocorrect('korkuma mletá'), 'kurkuma mletá');
+});
+
+test('prepnutie na nenákupný zoznam: z histórie zmiznú jeho položky, nie tie z iných nákupných zoznamov', () => {
+  const gifts = { id: 'G', shared: true, owner: 'ja', kind: '' };
+  const lidl = { id: 'L', shared: true, owner: 'ja', kind: '' };
+  const films = { id: 'F', shared: true, owner: 'ja', kind: 'other' };
+  const mine = { id: 'P', shared: false, owner: 'ja', kind: '' };
+  const items = [
+    { listId: 'G', name: 'Lego' }, { listId: 'G', name: 'Čokoláda' }, { listId: 'G', name: 'Šál' }, { listId: 'G', name: 'Kniha', deleted: true },
+    { listId: 'L', name: 'čokoláda' },   // je aj v Lidli → ostáva
+    { listId: 'F', name: 'Šál' },        // iný nenákupný zoznam sa nepočíta
+    { listId: 'P', name: 'Lego' }        // súkromný zoznam má vlastnú históriu, nie spoločnú
+  ];
+  const history = [
+    { key: 'lego', owner: '*' }, { key: 'cokolada', owner: '*' }, { key: 'sal', owner: '*' },
+    { key: 'kniha', owner: '*' }, { key: 'lego', owner: 'ja' }, { key: 'mlieko', owner: '*' }, { key: 'sal', owner: '*x', deleted: true }
+  ];
+  const out = historyToForget({ list: gifts, lists: [gifts, lidl, films, mine], items, history });
+  assert.deepEqual(out.map(h => `${h.owner}|${h.key}`).sort(), ['*|lego', '*|sal']);
 });

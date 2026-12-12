@@ -422,6 +422,27 @@ try {
     step('Iný zoznam: bez oddelení, čipov a návrhov, sekcia „Hotové“, nič v histórii');
   }
 
+  // ---------------------------------------------------------------- prepnutie na nenákupný zoznam
+  {
+    await a.page.goto(BASE + '#/');
+    await a.page.click('[data-act=new]');
+    await a.page.fill('.sheet input[name=name]', 'Výlet');
+    await a.page.click('.sheet button[type=submit]');
+    await a.page.waitForSelector('#add-input');
+    await addItems(a.page, ['stan', 'spacák', 'mlieko']);
+    await synced(a.page);
+    const alive = name => be.sheets.History.data.some(r => r[2] === name && r[9] !== true && r[9] !== 'TRUE');
+    assert.ok(alive('Stan') && alive('Spacák'), 'nákupný zoznam ukladá do histórie');
+    await a.page.click('[data-act=settings]');
+    await a.page.click('.sheet .toggle-row:has-text("Nákupný zoznam") .switch');
+    await a.page.click('.sheet button[type=submit]');
+    await a.page.waitForSelector('.toast:has-text("Z návrhov zmizli 2 položky")');
+    await synced(a.page);
+    assert.ok(!alive('Stan') && !alive('Spacák'), 'po prepnutí zmizli z histórie');
+    assert.ok(alive('Mlieko'), 'Mlieko je aj v Lidli, ostáva');
+    step('Prepnutie na nenákupný zoznam vymazalo jeho položky z návrhov (okrem tých z iných nákupných zoznamov)');
+  }
+
   // ---------------------------------------------------------------- nastavenia
   await openSettings(a.page, 'history');
   await a.page.waitForSelector('.hist-row');
