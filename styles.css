@@ -393,7 +393,9 @@ html.locked .app { visibility: hidden; }
 }
 
 /* Typ zoznamu (výber pri vytváraní a v nastaveniach zoznamu) */
-.kind-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.kind-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.trip-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.packing-fields[hidden] { display: none; }
 .kind-opt { position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 2px 8px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--bg-card); cursor: pointer; }
 .kind-opt input { position: absolute; opacity: 0; pointer-events: none; }
 .kind-opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
@@ -1174,3 +1176,15 @@ html.locked .auth-screen { display: flex; }
 .bk-when { font-weight: 700; font-size: 14.5px; font-variant-numeric: tabular-nums; }
 .bk-kind { font-size: 12.5px; color: var(--text-dim); font-weight: 600; }
 .bk-row .icon-btn { width: 38px; height: 38px; color: var(--text-dim); }
+
+/* Balenie: skupiny podľa osôb, výber „pre koho“ */
+.pack-title { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 4px 6px; }
+.pack-progress { font-size: 12px; font-weight: 700; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.chips-label { align-self: center; font-size: 12.5px; font-weight: 700; color: var(--text-dim); white-space: nowrap; }
+.state-actions { display: grid; gap: 8px; width: 100%; max-width: 340px; margin: 6px auto; }
+
+.pill-opt { position: relative; cursor: pointer; }
+.pill-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.pill-opt > span { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: 999px; font-size: 13.5px; font-weight: 700; background: var(--bg-card); }
+.pill-opt input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
+.pill-opt input:focus-visible + span { outline: 3px solid var(--accent-strong); outline-offset: 2px; }

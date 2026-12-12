@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { normalize, parseQuickInput, plural, capitalize, parseSharedText } from '../js/util.js';
 import { guessCategory, normalizeOrder, DEFAULT_ORDER } from '../js/categories.js';
 import { mergeHistory, suggest, topItems, historyToForget } from '../js/history.js';
+import { expandTemplate, guessPackCat, TEMPLATES } from '../js/kinds.js';
 
 const DAY = 864e5;
 const NOW = 1_800_000_000_000;
@@ -184,4 +185,24 @@ test('zdieľaný text: recept po riadkoch, správa s čiarkami, odkazy preč', (
   assert.deepEqual(parseSharedText('kúp prosím chlieb, 2 rožky a syr').map(e => e.name), ['kúp prosím chlieb', 'rožky', 'syr']);
   assert.deepEqual(parseSharedText('mlieko\nMlieko\n'), [{ name: 'mlieko', qty: '' }]);
   assert.deepEqual(parseSharedText(''), []);
+});
+
+test('balenie: typ veci podľa názvu („pas“ nie je „pasta“)', () => {
+  const cases = { 'Zubná pasta': 'hygiene', Pas: 'docs', 'Občiansky preukaz / pas': 'docs', pastelky: 'kids', Plavky: 'clothes',
+    'nabíjačka na telefón': 'electro', Ibalgin: 'meds', Spacák: 'gear', Desiata: 'food', Gitara: 'other' };
+  for (const [n, c] of Object.entries(cases)) assert.equal(guessPackCat(n), c, n);
+});
+
+test('balenie: šablóna podľa osôb (každý / spoločné / dieťa v tábore)', () => {
+  const sea = expandTemplate('sea', ['Ja', 'Zuzka']);
+  const plavky = sea.filter(e => e.name === 'Plavky').map(e => e.forWhom);
+  assert.deepEqual(plavky, ['Ja', 'Zuzka']);
+  assert.deepEqual(sea.filter(e => e.name === 'Opaľovací krém').map(e => e.forWhom), ['']);
+  const camp = expandTemplate('camp', ['Maťo']);
+  assert.ok(camp.every(e => e.forWhom === 'Maťo'), 'tábor: všetko pre dieťa');
+  assert.equal(camp.find(e => e.name === 'Tričká').qty, '7 ks');
+  const nobody = expandTemplate('mountains', []);
+  assert.ok(nobody.every(e => e.forWhom === ''));
+  assert.equal(nobody.length, TEMPLATES.mountains.length);
+  for (const [t, list] of Object.entries(TEMPLATES)) for (const [n, c] of list) assert.ok(c, `${t}/${n} má typ veci`);
 });

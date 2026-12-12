@@ -196,6 +196,10 @@ Zálohy sú kópie celej tabuľky v Google Drive vlastníka skriptu, v priečink
 
 Obnova prepíše hárky Lists, Items, History a Prefs (Devices a Queue ostanú), predtým uloží zálohu „pred obnovou“ a nastaví `PURGED_BEFORE`, takže všetci klienti pri ďalšej synchronizácii stiahnu všetko nanovo. Stĺpce sa párujú podľa názvu, takže ide obnoviť aj zálohu so staršou štruktúrou.
 
+### 6e. Aktualizácia na backend v1.5 (balenie na dovolenku)
+
+Nový stĺpec `Lists.extra` (JSON: `tripType` = typ dovolenky, `people` = kto ide), typ zoznamu `packing` a v `Items.extra` pole `pcat` (typ veci). Vlož nový `Code.gs` a **nasaď novú verziu**. Hlavičku doplní skript sám.
+
 ### 7. Push notifikácie (Firebase Cloud Messaging)
 
 Bez tohto kroku appka funguje normálne, len neposiela upozornenia.

@@ -21,9 +21,9 @@
  * prístup okamžite. UrlFetch (tokeninfo) sa volá iba pri prihlásení.
  */
 
-const BACKEND_VERSION = '1.4.0';
+const BACKEND_VERSION = '1.5.0';
 // Zvýš pri pridaní stĺpca do SCHEMA: ensureSchema_() potom raz doplní hlavičky v existujúcich hárkoch.
-const SCHEMA_VERSION = '3';
+const SCHEMA_VERSION = '4';
 const SESSION_DAYS = 30;
 const TOMBSTONE_DAYS = 30;
 const MAX_CHANGES = 500;
@@ -31,8 +31,9 @@ const LOCK_WAIT_MS = 20000;
 const CLOCK_SKEW_MS = 60 * 1000;
 
 const SCHEMA = {
-  // kind: '' = nákupný zoznam; iné (bez oddelení a histórie): 'other', 'gifts', 'trips', 'movies'
-  Lists: ['id', 'name', 'owner', 'shared', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'sharedChangedAt', 'serverAt', 'kind'],
+  // kind: '' = nákupný zoznam; iné (bez oddelení a histórie): 'other', 'gifts', 'trips', 'movies', 'packing'
+  // extra = JSON nastavení zoznamu (balenie: tripType = typ dovolenky, people = kto ide)
+  Lists: ['id', 'name', 'owner', 'shared', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'sharedChangedAt', 'serverAt', 'kind', 'extra'],
   // createdBy = kto položku pridal; extra = JSON s poľami podľa typu zoznamu (pre koho, cena, dátum, hodnotenie)
   Items: ['id', 'listId', 'name', 'qty', 'note', 'category', 'checked', 'checkedAt', 'order', 'createdAt', 'updatedAt', 'updatedBy', 'deleted', 'serverAt', 'createdBy', 'extra'],
   History: ['key', 'owner', 'displayName', 'category', 'lastQty', 'lastNote', 'count', 'lastUsedAt', 'updatedAt', 'deleted', 'serverAt'],
@@ -344,7 +345,28 @@ function clampTs_(v, now) {
   return Math.min(ts_(v) || now, now + CLOCK_SKEW_MS);
 }
 
-const LIST_KINDS = { '': 1, other: 1, gifts: 1, trips: 1, movies: 1 };
+const LIST_KINDS = { '': 1, other: 1, gifts: 1, trips: 1, movies: 1, packing: 1 };
+const TRIP_TYPES = { sea: 1, mountains: 1, winter: 1, camp: 1, city: 1, business: 1, camping: 1, other: 1 };
+const PACK_CATS = { clothes: 1, hygiene: 1, docs: 1, electro: 1, meds: 1, kids: 1, gear: 1, food: 1, other: 1 };
+
+/** Nastavenia zoznamu (balenie): typ dovolenky a kto ide. */
+function listExtra_(v) {
+  let o;
+  try {
+    o = typeof v === 'string' ? JSON.parse(v || '{}') : v || {};
+  } catch (_) {
+    return '';
+  }
+  if (!o || typeof o !== 'object') return '';
+  const out = {};
+  if (TRIP_TYPES[o.tripType]) out.tripType = o.tripType;
+  if (Array.isArray(o.people)) {
+    const seen = {};
+    out.people = o.people.map(p => str_(p, 20)).filter(p => p && !seen[p.toLowerCase()] && (seen[p.toLowerCase()] = true)).slice(0, 8);
+    if (!out.people.length) delete out.people;
+  }
+  return Object.keys(out).length ? JSON.stringify(out) : '';
+}
 function kind_(v) {
   return LIST_KINDS[v] ? v : '';
 }
@@ -365,6 +387,7 @@ function extra_(v) {
   if (/^\d{1,6}(\.\d{1,2})?$/.test(price)) out.price = price;
   if (/^\d{4}-\d{2}-\d{2}$/.test(o.date)) out.date = o.date;
   if (/^[1-5]$/.test(String(o.rating))) out.rating = String(o.rating);
+  if (PACK_CATS[o.pcat]) out.pcat = o.pcat; // balenie: typ veci (oblečenie, hygiena…)
   return Object.keys(out).length ? JSON.stringify(out) : '';
 }
 
@@ -461,7 +484,8 @@ function applyLists_(db, ctx, changes) {
         deleted: false,
         sharedChangedAt: 0,
         serverAt: now,
-        kind: kind_(c.kind)
+        kind: kind_(c.kind),
+        extra: listExtra_(c.extra)
       });
       if (c.shared === true) ctx.events.push({ t: 'share', l: id });
       return;
@@ -479,6 +503,7 @@ function applyLists_(db, ctx, changes) {
     const next = Object.assign({}, ex, {
       name: str_(c.name, 60) || ex.name,
       kind: typeof c.kind === 'string' ? kind_(c.kind) : (ex.kind || ''),
+      extra: 'extra' in c ? listExtra_(c.extra) : (ex.extra || ''),
       updatedAt: upd,
       updatedBy: email,
       deleted: c.deleted === true,

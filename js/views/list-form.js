@@ -3,7 +3,7 @@ import * as store from '../store.js';
 import { openSheet, confirmDialog, toast, undoToast, icon } from '../ui.js';
 import { escapeHtml } from '../util.js';
 import * as hidden from '../hidden.js';
-import { KINDS } from '../kinds.js';
+import { KINDS, TRIP_TYPES, listExtra } from '../kinds.js';
 
 const SHARE_HELP_ON = 'Zoznam aj jeho položky vidí a upravuje aj partner.';
 const SHARE_HELP_OFF = 'Súkromný zoznam vidíš iba ty. Partnerovi sa nezobrazí ani jeho názov.';
@@ -22,6 +22,38 @@ function shareToggle(checked) {
 const kindHelp = k => (k
   ? `${KINDS[k].help}. Bez oddelení, položky sa neukladajú do návrhov.`
   : 'Položky sa zoradia podľa oddelení a appka si ich pamätá pre návrhy.');
+
+/** Balenie: typ dovolenky a kto ide (zobrazí sa iba pri type Balenie). */
+function packingFields(list) {
+  const x = listExtra(list);
+  const trip = x.tripType || 'sea';
+  const me = store.personName(store.state.me);
+  const people = x.people || (list ? [] : [me.charAt(0).toUpperCase() + me.slice(1)]);
+  return `
+    <div class="packing-fields notify-block" ${list && list.kind === 'packing' ? '' : 'hidden'}>
+      <fieldset class="field">
+        <legend class="field-label">Typ dovolenky</legend>
+        <div class="trip-grid">
+          ${Object.entries(TRIP_TYPES).map(([k, t]) => `
+            <label class="kind-opt">
+              <input type="radio" name="tripType" value="${k}" ${k === trip ? 'checked' : ''}>
+              <span class="kind-emoji" aria-hidden="true">${t.emoji}</span>
+              <span class="kind-label">${t.label}</span>
+            </label>`).join('')}
+        </div>
+      </fieldset>
+      <label class="field">
+        <span class="field-label">Kto ide</span>
+        <input class="input" name="people" maxlength="160" value="${escapeHtml(people.join(', '))}" placeholder="napr. Ja, Zuzka, Maťo" autocomplete="off">
+        <span class="toggle-help">Mená oddeľ čiarkou. Pri tábore stačí meno dieťaťa. Veci budú rozdelené podľa osôb.</span>
+      </label>
+    </div>`;
+}
+
+const readPacking = form => JSON.stringify({
+  tripType: form.tripType ? form.tripType.value : 'other',
+  people: String(form.people ? form.people.value : '').split(/[,;]/).map(p => p.trim()).filter(Boolean).slice(0, 8)
+});
 
 function kindPicker(current = '') {
   return `
@@ -46,6 +78,8 @@ function wireHelp(root) {
   });
   root.querySelectorAll('[name=kind]').forEach(r => r.addEventListener('change', () => {
     root.querySelector('[data-kind-help]').textContent = kindHelp(r.value);
+    const pf = root.querySelector('.packing-fields');
+    if (pf) pf.hidden = r.value !== 'packing';
   }));
 }
 
@@ -59,6 +93,7 @@ export function openListForm({ onCreated } = {}) {
           <input class="input" name="name" maxlength="60" placeholder="napr. Lidl, Drogéria, Chata" required autocomplete="off" enterkeyhint="done">
         </label>
         ${kindPicker('')}
+        ${packingFields(null)}
         ${shareToggle(true)}
         <button type="submit" class="btn btn-primary btn-block">Vytvoriť zoznam</button>
       </form>`
@@ -70,13 +105,14 @@ export function openListForm({ onCreated } = {}) {
     e.preventDefault();
     const name = form.name.value.trim();
     if (!name) return;
-    const list = await store.createList(name, form.shared.checked, form.kind.value);
+    const kind = form.kind.value;
+    const list = await store.createList(name, form.shared.checked, kind, kind === 'packing' ? readPacking(form) : '');
     await s.close();
     onCreated && onCreated(list);
   });
 }
 
-export function openListSettings(listId, { onDeleted } = {}) {
+export function openListSettings(listId, { onDeleted, onDuplicated } = {}) {
   const l = store.getList(listId);
   if (!l) return;
   const owner = store.isOwner(l);
@@ -92,6 +128,7 @@ export function openListSettings(listId, { onDeleted } = {}) {
         ${owner ? shareToggle(l.shared) : `
           <div class="info-row">${icon('users')}<span>Zdieľaný zoznam. Vlastník: <b>${escapeHtml(l.owner)}</b>. Zdieľanie môže vypnúť iba vlastník.</span></div>`}
         ${kindPicker(l.kind || '')}
+        ${packingFields(l)}
         <label class="toggle-row">
           <span class="toggle-text">
             <span class="toggle-label">Skryť zoznam</span>
@@ -102,7 +139,9 @@ export function openListSettings(listId, { onDeleted } = {}) {
         <button type="submit" class="btn btn-primary btn-block">Uložiť</button>
       </form>
       <div class="sheet-actions">
+        ${hasChecked && l.kind === 'packing' ? `<button type="button" class="btn btn-ghost btn-block" data-act="unpack">${icon('refresh')}<span>Odznačiť všetko (baliť znova)</span></button>` : ''}
         ${hasChecked ? `<button type="button" class="btn btn-ghost btn-block" data-act="clear">${icon('check')}<span>Vymazať odškrtnuté</span></button>` : ''}
+        <button type="button" class="btn btn-ghost btn-block" data-act="duplicate">${icon('plus')}<span>${l.kind === 'packing' ? 'Kopírovať na ďalšiu dovolenku' : 'Vytvoriť kópiu zoznamu'}</span></button>
         <button type="button" class="btn btn-danger-ghost btn-block" data-act="delete">${icon('trash')}<span>Zmazať zoznam</span></button>
       </div>`
   });
@@ -112,6 +151,7 @@ export function openListSettings(listId, { onDeleted } = {}) {
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const patch = { name: form.name.value.trim() || l.name, kind: form.kind.value };
+    if (patch.kind === 'packing') patch.extra = readPacking(form);
     if (owner) patch.shared = form.shared.checked;
     const sharingChanged = owner && patch.shared !== l.shared;
     const hide = form.hidden.checked;
@@ -134,6 +174,19 @@ export function openListSettings(listId, { onDeleted } = {}) {
     }
   });
 
+  s.root.querySelector('[data-act=unpack]')?.addEventListener('click', async () => {
+    const n = await store.uncheckAll(listId);
+    await s.close();
+    toast(`Odznačené: ${n}. Môžeš baliť znova.`, { type: 'success' });
+  });
+  s.root.querySelector('[data-act=duplicate]').addEventListener('click', async () => {
+    const copy = await store.duplicateList(listId, `${l.name} – kópia`);
+    await s.close();
+    if (copy) {
+      toast('Kópia je vytvorená. Premenuj ju v nastaveniach zoznamu.', { type: 'success' });
+      if (onDuplicated) onDuplicated(copy);
+    }
+  });
   s.root.querySelector('[data-act=clear]')?.addEventListener('click', async () => {
     const undo = await store.clearChecked(listId);
     await s.close();

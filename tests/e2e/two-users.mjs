@@ -491,11 +491,71 @@ try {
     step('Darčeky: pre koho a cena, súčet v hlavičke, iniciála partnera pri jeho položke');
   }
 
+  // ---------------------------------------------------------------- balenie na dovolenku
+  {
+    await a.page.goto(BASE + '#/');
+    await a.page.click('[data-act=new]');
+    await a.page.fill('.sheet input[name=name]', 'Chorvátsko');
+    await a.page.click('.sheet .kind-opt:has-text("Balenie")');
+    await a.page.waitForSelector('.sheet .packing-fields:not([hidden])');
+    await a.page.click('.sheet .trip-grid .kind-opt:has-text("More")');
+    await a.page.fill('.sheet [name=people]', 'Ja, Zuzka');
+    await a.page.click('.sheet button[type=submit]');
+    await a.page.waitForSelector('[data-act=template]');
+    await shot(a.page, '19-packing-empty');
+    await a.page.click('[data-act=template]');
+    await a.page.waitForSelector('.toast:has-text("Šablóna: pridané 44 vecí")');
+    const groups = await a.page.$$eval('.group:not(.group-done) .pack-title > span:first-child', els => els.map(e => e.textContent));
+    assert.deepEqual(groups, ['Spoločné', 'Ja', 'Zuzka']);
+    const plavky = await a.page.$$eval('.item-row .item-name', els => els.filter(e => e.textContent === 'Plavky').length);
+    assert.equal(plavky, 2, 'plavky pre každého');
+    // pridanie pre konkrétnu osobu + návrh z typu dovolenky
+    await a.page.click('#chips [data-for="Zuzka"]');
+    await a.page.fill('#add-input', 'Kniha');
+    await a.page.press('#add-input', 'Enter');
+    await a.page.waitForSelector('.group[aria-label="Zuzka"] .item-row:has-text("Kniha")');
+    await a.page.fill('#add-input', 'Repel');
+    await a.page.waitForSelector('#suggest .suggest-row:has-text("Repelent")');
+    await a.page.fill('#add-input', 'Plav');
+    await sleep(250);
+    assert.equal(await a.page.$('#suggest:not([hidden]) .suggest-row:has-text("Plavky")'), null, 'Zuzka už plavky má – nenavrhuje');
+    await a.page.fill('#add-input', '');
+    // odškrtnúť niečo, potom „baliť znova“ a kópia na ďalšiu dovolenku
+    await a.page.tap('.group[aria-label="Ja"] .item-row:has-text("Plavky") .check');
+    await a.page.waitForSelector('.group-title-done:has-text("Zbalené")');
+    assert.match(await a.page.textContent('.group[aria-label="Ja"] .pack-progress'), /^1\//);
+    await shot(a.page, '20-packing');
+    await a.page.click('[data-act=settings]');
+    await a.page.click('.sheet [data-act=unpack]');
+    await a.page.waitForSelector('.toast:has-text("Odznačené: 1")');
+    await a.page.waitForSelector('.group-title-done', { state: 'detached' });
+    await a.page.waitForSelector('.overlay', { state: 'detached' });
+    await a.page.click('[data-act=settings]');
+    await a.page.click('.sheet [data-act=duplicate]');
+    await a.page.waitForSelector('#lt-name:has-text("Chorvátsko – kópia")');
+    await a.page.waitForSelector('.group[aria-label="Zuzka"] .item-row:has-text("Kniha")');
+    // nový zoznam rovnakého typu ponúkne „Ako minule“
+    await a.page.goto(BASE + '#/');
+    await a.page.click('[data-act=new]');
+    await a.page.fill('.sheet input[name=name]', 'Grécko');
+    await a.page.click('.sheet .kind-opt:has-text("Balenie")');
+    await a.page.waitForSelector('.sheet .packing-fields:not([hidden])');
+    await a.page.click('.sheet .trip-grid .kind-opt:has-text("More")');
+    await a.page.fill('.sheet [name=people]', 'Ja, Zuzka');
+    await a.page.click('.sheet button[type=submit]');
+    await a.page.waitForSelector('[data-act=from-past]');
+    await a.page.click('[data-act=from-past]');
+    await a.page.waitForSelector('.toast:has-text("Ako minule: pridané")');
+    await a.page.waitForSelector('.group[aria-label="Zuzka"] .item-row:has-text("Kniha")');
+    assert.ok(!be.sheets.History.data.some(r => r[2] === 'Kniha'), 'balenie sa neukladá do histórie nákupov');
+    step('Balenie: typ dovolenky, osoby, šablóna, pridávanie pre osobu, návrhy, baliť znova, kópia, „Ako minule“');
+  }
+
   // ---------------------------------------------------------------- skratky na ikone a zdieľanie do appky
   {
     await a.page.goto(BASE + '#/last');
     await a.page.waitForSelector('#lt-name');
-    assert.equal(await a.page.textContent('#lt-name'), 'Vianoce', '#/last otvorí posledný zoznam');
+    assert.equal(await a.page.textContent('#lt-name'), 'Grécko', '#/last otvorí posledný zoznam');
     await a.page.goto(BASE + '#/new');
     await a.page.waitForSelector('.sheet input[name=name]');
     assert.equal(await a.page.evaluate(() => location.hash), '#/');

@@ -120,14 +120,15 @@ export const isOwner = list => !!list && list.owner === state.me;
 /** Nákupný zoznam (oddelenia, história, návrhy) vs. iný – darčeky, výlety, filmy. */
 export const isShopping = l => !l || !l.kind;
 
-export async function createList(name, shared, kind = '') {
+export async function createList(name, shared, kind = '', extra = '') {
   const t = now();
   const row = {
     id: uuid(),
     name: capitalize(name).slice(0, 60) || 'Nový zoznam',
     owner: state.me,
     shared: !!shared,
-    kind: ['other', 'gifts', 'trips', 'movies'].includes(kind) ? kind : '',
+    kind: ['other', 'gifts', 'trips', 'movies', 'packing'].includes(kind) ? kind : '',
+    extra: typeof extra === 'string' ? extra : JSON.stringify(extra || {}),
     createdAt: t,
     updatedAt: t,
     updatedBy: state.me,
@@ -208,7 +209,12 @@ export async function addItem(listId, input) {
   // Iný zoznam: história nákupov sa nepoužíva (ani na doplnenie množstva či oddelenia).
   const h = isShopping(list) ? mergedHistory().get(key) : null;
 
-  const existing = itemsOf(listId).find(i => normalize(i.name) === key);
+  // Balenie: rovnaká vec môže byť pre viacerých („Ponožky“ pre každého) – duplicita sa ráta po osobách.
+  const whom = it => {
+    try { return JSON.parse(it.extra || '{}').forWhom || ''; } catch (_) { return ''; }
+  };
+  const forWhom = list.kind === 'packing' ? whom({ extra: input.extra }) : null;
+  const existing = itemsOf(listId).find(i => normalize(i.name) === key && (forWhom === null || whom(i) === forWhom));
   if (existing && !existing.checked) return { status: 'exists', item: existing };
   if (existing) {
     const patch = { checked: false, checkedAt: 0, order: now() };
@@ -248,6 +254,25 @@ export async function updateItem(id, patch) {
   const metaChanged = ['name', 'qty', 'note', 'category'].some(k => next[k] !== it[k]);
   const list = state.lists.get(it.listId);
   await commit('items', next, metaChanged && list ? localHistory(list, next, false) : []);
+}
+
+/** Balenie po návrate: všetko znova nezbalené (zoznam sa dá použiť na ďalšiu cestu). */
+export async function uncheckAll(listId) {
+  const done = itemsOf(listId).filter(i => i.checked);
+  for (const it of done) await updateItem(it.id, { checked: false });
+  return done.length;
+}
+
+/** Kópia zoznamu aj s položkami (nezbalené / nekúpené), napr. na ďalšiu dovolenku. */
+export async function duplicateList(listId, name) {
+  const l = state.lists.get(listId);
+  if (!l) return null;
+  const copy = await createList(name || `${l.name} (kópia)`, l.shared, l.kind || '', l.extra || '');
+  const src = itemsOf(listId).slice().sort((a, b) => a.order - b.order);
+  for (const it of src) {
+    await addItem(copy.id, { name: it.name, qty: it.qty, note: it.note, category: it.category, extra: it.extra || '' });
+  }
+  return copy;
 }
 
 export const toggleItem = id => {

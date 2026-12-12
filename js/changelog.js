@@ -1,6 +1,17 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.11.0',
+    date: '2026-12-12',
+    changes: [
+      'Nový typ zoznamu 🧳 Balenie na dovolenku: vyberieš typ dovolenky (more, hory, lyžovačka, tábor, mesto, kemping, služobka) a kto ide.',
+      'Veci sú rozdelené podľa osôb (Spoločné, Ja, Zuzka…) a v nich podľa typu (doklady, oblečenie, hygiena, lieky…). Pri každej osobe vidíš, koľko má zbalené.',
+      'Prázdny zoznam ponúkne šablónu pre daný typ dovolenky (napr. plavky pre každého, lekárnička spoločne, pri tábore všetko pre dieťa) alebo „Ako minule“ z poslednej dovolenky rovnakého typu.',
+      'Pri pridávaní vyberieš, pre koho vec je. Pri písaní appka ponúka veci z minulých dovoleniek tohto typu.',
+      'V nastaveniach zoznamu: Odznačiť všetko (baliť znova) a Kopírovať na ďalšiu dovolenku. Kópia sa dá vytvoriť aj z ostatných zoznamov.'
+    ]
+  },
+  {
     version: '1.10.0',
     date: '2026-12-12',
     changes: [

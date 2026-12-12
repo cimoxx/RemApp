@@ -3,7 +3,7 @@
 // potiahnutie doľava = zmazať (toast Späť). Ikona oddelenia je vpravo od názvu.
 import * as store from '../store.js';
 import { categoryOf } from '../categories.js';
-import { kindOf, parseExtra, formatPrice, formatDate, stars } from '../kinds.js';
+import { kindOf, parseExtra, formatPrice, formatDate, stars, listExtra, TRIP_TYPES, PACK_CATS, TEMPLATES, guessPackCat, expandTemplate } from '../kinds.js';
 import { suggest, topItems } from '../history.js';
 import { icon, toast, undoToast, keepFocus } from '../ui.js';
 import { escapeHtml, normalize, parseQuickInput, haptic, plural } from '../util.js';
@@ -80,7 +80,10 @@ export function mountList(root, ctx, listId) {
   let listShared = false;
 
   $('[data-act=back]').addEventListener('click', () => ctx.back());
-  $('[data-act=settings]').addEventListener('click', () => openListSettings(listId, { onDeleted: () => ctx.navigate('#/', { replace: true }) }));
+  $('[data-act=settings]').addEventListener('click', () => openListSettings(listId, {
+    onDeleted: () => ctx.navigate('#/', { replace: true }),
+    onDuplicated: copy => ctx.navigate(`#/list/${copy.id}`)
+  }));
   keepFocus($('.add-btn'));
   keepFocus(suggestEl);
   keepFocus(chipsEl);
@@ -89,6 +92,53 @@ export function mountList(root, ctx, listId) {
 
   function openKeys() {
     return new Set(store.itemsOf(listId).filter(i => !i.checked).map(i => normalize(i.name)));
+  }
+
+  /* ------------------------------------------------------------ BALENIE */
+
+  let packing = false;
+  let packFor = ''; // pre koho sa práve pridáva ('' = spoločné)
+  try { packFor = sessionStorage.getItem(`remapp_pack_for_${listId}`) || ''; } catch (_) { /* nevadí */ }
+  const whom = it => parseExtra(it).forWhom || '';
+  const packPeople = () => listExtra(store.getList(listId)).people || [];
+  const tripOf = l => listExtra(l).tripType || 'other';
+  const packCatOf = it => parseExtra(it).pcat || guessPackCat(it.name);
+  const PACK_ORDER = Object.keys(PACK_CATS);
+
+  /** Pamäť balenia: šablóna typu dovolenky + veci z minulých balení (rovnaký typ má prednosť). */
+  function packHist() {
+    const list = store.getList(listId);
+    const trip = tripOf(list);
+    const m = new Map();
+    const put = (name, qty, pcat, ts, weight) => {
+      const key = normalize(name);
+      const h = m.get(key) || { key, displayName: name, count: 0, lastUsedAt: 0, category: 'ine', lastQty: qty || '', lastNote: '', pcat };
+      h.count += weight;
+      h.lastUsedAt = Math.max(h.lastUsedAt, ts || 0);
+      m.set(key, h);
+    };
+    for (const [name, pcat, , qty] of TEMPLATES[trip] || []) put(name, qty, pcat, 0, 1);
+    for (const l of store.sortedLists()) {
+      if (l.id === listId || l.kind !== 'packing') continue;
+      const w = tripOf(l) === trip ? 3 : 1;
+      for (const it of store.itemsOf(l.id)) put(it.name, it.qty, parseExtra(it).pcat, it.createdAt, w);
+    }
+    return m;
+  }
+  /** Minulé balenia rovnakého typu dovolenky (najnovšie prvé) – na skopírovanie. */
+  function pastPackings() {
+    const trip = tripOf(store.getList(listId));
+    return store.sortedLists()
+      .filter(l => l.id !== listId && l.kind === 'packing' && tripOf(l) === trip && store.itemsOf(l.id).length)
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }
+  async function addPackItems(entries, label) {
+    let n = 0;
+    for (const e of entries) {
+      const r = await store.addItem(listId, { name: e.name, qty: e.qty || '', extra: JSON.stringify({ forWhom: e.forWhom || '', pcat: e.pcat || guessPackCat(e.name) }) });
+      if (r.status === 'added' || r.status === 'restored') n++;
+    }
+    toast(`${label}: pridané ${n} ${plural(n, ['vec', 'veci', 'vecí'])}. Čo netreba, potiahni doľava.`, { type: 'success', duration: 5000 });
   }
 
   function render() {
@@ -105,6 +155,7 @@ export function mountList(root, ctx, listId) {
     }
     $('#lt-name').textContent = list.name;
     shop = store.isShopping(list);
+    packing = list.kind === 'packing';
     K = kindOf(list);
     listShared = !!list.shared;
     input.placeholder = K.placeholder;
@@ -113,10 +164,28 @@ export function mountList(root, ctx, listId) {
     const done = items.filter(i => i.checked).sort((a, b) => b.checkedAt - a.checkedAt);
     // Darčeky: súčet cien nekúpených v hlavičke
     const sum = list.kind === 'gifts' ? open.reduce((t, i) => t + (Number(parseExtra(i).price) || 0), 0) : 0;
-    $('#lt-sub').innerHTML = `${icon(list.shared ? 'users' : 'lock', 'icon-xs')} ${list.shared ? 'Zdieľaný' : 'Súkromný'} · ${open.length} ${plural(open.length, ['položka', 'položky', 'položiek'])}${sum ? ` · ${formatPrice(sum)}` : ''}`;
+    $('#lt-sub').innerHTML = `${icon(list.shared ? 'users' : 'lock', 'icon-xs')} ${list.shared ? 'Zdieľaný' : 'Súkromný'} · ${packing && items.length
+      ? `zbalené ${done.length}/${items.length}`
+      : `${open.length} ${plural(open.length, ['položka', 'položky', 'položiek'])}`}${sum ? ` · ${formatPrice(sum)}` : ''}`;
 
     let html = '';
-    if (!items.length) {
+    if (!items.length && packing) {
+      // Prázdne balenie: začať šablónou typu dovolenky alebo kópiou minulého balenia.
+      const trip = TRIP_TYPES[tripOf(list)] || TRIP_TYPES.other;
+      const ppl = packPeople();
+      const tpl = expandTemplate(tripOf(list), ppl);
+      const past = pastPackings()[0];
+      html = `<div class="state">
+          <div class="state-emoji" aria-hidden="true">${trip.emoji}</div>
+          <p class="state-title">Čo zbaliť – ${escapeHtml(trip.label.toLowerCase())}</p>
+          <p class="state-text">${ppl.length ? `Veci budú rozdelené pre: ${ppl.map(escapeHtml).join(', ')} a spoločné.` : 'Mená, pre koho balíš, doplníš v nastaveniach zoznamu (⋮).'}</p>
+          <div class="state-actions">
+            <button type="button" class="btn btn-primary btn-block" data-act="template">${icon('plus')}<span>Použiť šablónu (${tpl.length} ${plural(tpl.length, ['vec', 'veci', 'vecí'])})</span></button>
+            ${past ? `<button type="button" class="btn btn-ghost btn-block" data-act="from-past" data-src="${escapeHtml(past.id)}">${icon('refresh')}<span>Ako minule: ${escapeHtml(past.name)}</span></button>` : ''}
+          </div>
+          <p class="state-text">Alebo píš dole – appka ti ponúkne veci z minulých dovoleniek tohto typu.</p>
+        </div>`;
+    } else if (!items.length) {
       html = `<div class="state">
           <div class="state-emoji" aria-hidden="true">📝</div>
           <p class="state-title">Zoznam je prázdny</p>
@@ -130,7 +199,28 @@ export function mountList(root, ctx, listId) {
         if (!groups.has(it.category)) groups.set(it.category, []);
         groups.get(it.category).push(it);
       }
-      if (!shop) {
+      if (packing) {
+        // Balenie: skupina = osoba (spoločné najprv), v nej podľa typu veci.
+        groups.clear();
+        const ppl = packPeople();
+        for (const it of open) {
+          const w = whom(it);
+          if (!groups.has(w)) groups.set(w, []);
+          groups.get(w).push(it);
+        }
+        const keys = ['', ...ppl, ...[...groups.keys()].filter(k => k && !ppl.includes(k))];
+        for (const k of keys) {
+          const g = groups.get(k);
+          if (!g) continue;
+          g.sort((a, b) => PACK_ORDER.indexOf(packCatOf(a)) - PACK_ORDER.indexOf(packCatOf(b)) || a.order - b.order);
+          const total = items.filter(i => whom(i) === k).length;
+          html += `<section class="group" aria-label="${escapeHtml(k || 'Spoločné')}">
+              <h2 class="group-title pack-title"><span>${escapeHtml(k || 'Spoločné')}</span><span class="pack-progress">${total - g.length}/${total}</span></h2>
+              ${g.map(itemRow).join('')}
+            </section>`;
+        }
+        groups.clear();
+      } else if (!shop) {
         // Iný zoznam: bez oddelení, v poradí pridania.
         groups.clear();
         // Výlety: podľa dátumu (bez dátumu na konci), ostatné v poradí pridania.
@@ -189,7 +279,7 @@ export function mountList(root, ctx, listId) {
   function itemRow(it) {
     const x = parseExtra(it);
     const extraMeta = [
-      x.forWhom ? `pre ${x.forWhom}` : '',
+      x.forWhom && !(packing && !it.checked) ? (packing ? x.forWhom : `pre ${x.forWhom}`) : '',
       x.price ? formatPrice(x.price) : ''
     ].filter(Boolean);
     const meta = [...extraMeta, it.note].filter(Boolean).map(escapeHtml).join(' · ');
@@ -219,12 +309,22 @@ export function mountList(root, ctx, listId) {
           </span>
           ${side}
           ${by ? `<span class="item-by" title="Pridal(a) ${escapeHtml(by)}" aria-hidden="true">${escapeHtml(by.charAt(0).toUpperCase())}</span>` : ''}
+          ${packing ? `<span class="item-cat" title="${escapeHtml(PACK_CATS[packCatOf(it)].label)}" aria-hidden="true">${PACK_CATS[packCatOf(it)].emoji}</span>` : ''}
           ${shop ? `<span class="item-cat" title="${escapeHtml(c.label)}" aria-hidden="true">${c.emoji}</span>` : ''}
         </div>
       </div>`;
   }
 
   function renderChips() {
+    if (packing) {
+      const ppl = packPeople();
+      if (packFor && !ppl.includes(packFor)) packFor = '';
+      chipsEl.innerHTML = ppl.length
+        ? `<span class="chips-label">Pridávam pre:</span>${['', ...ppl].map(p => `<button type="button" class="chip chip-sm${p === packFor ? ' is-on' : ''}" data-for="${escapeHtml(p)}" aria-pressed="${p === packFor}">${escapeHtml(p || 'Spoločné')}</button>`).join('')}`
+        : '';
+      chipsEl.hidden = !chipsEl.innerHTML;
+      return;
+    }
     if (!shop) {
       chipsEl.innerHTML = '';
       chipsEl.hidden = true;
@@ -240,9 +340,10 @@ export function mountList(root, ctx, listId) {
 
   function renderSuggest() {
     const q = input.value.trim();
-    suggestions = q && shop ? suggest(q, hist(), { exclude: openKeys(), limit: 5 }) : [];
+    const packOpen = () => new Set(store.itemsOf(listId).filter(i => !i.checked && whom(i) === packFor).map(i => normalize(i.name)));
+    suggestions = q && (shop || packing) ? suggest(q, packing ? packHist() : hist(), { exclude: packing ? packOpen() : openKeys(), limit: 5 }) : [];
     if (active >= suggestions.length) active = -1;
-    chipsEl.hidden = !!q || !chipsEl.innerHTML;
+    chipsEl.hidden = (!packing && !!q) || !chipsEl.innerHTML;
     if (!suggestions.length) {
       suggestEl.hidden = true;
       suggestEl.innerHTML = '';
@@ -253,7 +354,7 @@ export function mountList(root, ctx, listId) {
     suggestEl.innerHTML = suggestions.map((h, i) => {
       const meta = [h.lastQty, h.lastNote].filter(Boolean).map(escapeHtml).join(' · ');
       return `<button type="button" class="suggest-row${i === active ? ' is-active' : ''}" role="option" id="sg-${i}" data-i="${i}" aria-selected="${i === active}">
-          <span class="suggest-emoji" aria-hidden="true">${categoryOf(h.category).emoji}</span>
+          <span class="suggest-emoji" aria-hidden="true">${packing ? PACK_CATS[h.pcat || guessPackCat(h.displayName)].emoji : categoryOf(h.category).emoji}</span>
           <span class="suggest-name">${escapeHtml(h.displayName)}</span>
           ${meta ? `<span class="suggest-meta">${meta}</span>` : ''}
         </button>`;
@@ -268,9 +369,10 @@ export function mountList(root, ctx, listId) {
     // Pole vymazať iba vtedy, ak v ňom je stále ten istý text. Keď po ťuknutí na čip hneď
     // píšeš ďalšiu položku, rozpísaný text sa nesmie stratiť.
     const typed = input.value;
+    if (packing) entry = { ...entry, extra: JSON.stringify({ forWhom: packFor, pcat: guessPackCat(entry.name) }) };
     const res = await store.addItem(listId, entry);
     if (res.status === 'exists') {
-      toast(`„${res.item.name}“ už v zozname je.`);
+      toast(packing && packFor ? `„${res.item.name}“ už pre ${packFor} v zozname je.` : `„${res.item.name}“ už v zozname je.`);
       flashId = res.item.id;
       render();
     } else if (res.status === 'restored') {
@@ -403,10 +505,22 @@ export function mountList(root, ctx, listId) {
 
   suggestEl.addEventListener('click', e => {
     const row = e.target.closest('[data-i]');
-    if (row) add({ name: suggestions[Number(row.dataset.i)].displayName });
+    if (row) {
+      const h = suggestions[Number(row.dataset.i)];
+      add({ name: h.displayName, qty: packing ? h.lastQty || '' : undefined });
+    }
   });
 
   chipsEl.addEventListener('click', e => {
+    const who = e.target.closest('[data-for]');
+    if (who) {
+      packFor = who.dataset.for;
+      try { sessionStorage.setItem(`remapp_pack_for_${listId}`, packFor); } catch (_) { /* nevadí */ }
+      haptic(6);
+      renderChips();
+      renderSuggest();
+      return;
+    }
     const chip = e.target.closest('[data-key]');
     if (!chip) return;
     const h = hist().get(chip.dataset.key);
@@ -434,7 +548,20 @@ export function mountList(root, ctx, listId) {
   itemsEl.addEventListener('click', async e => {
     const act = e.target.closest('[data-act]');
     // Krúžok z klávesnice (Enter/medzerník na tlačidle). Dotyk a myš rieši pointer gesto.
-    if (act?.dataset.act === 'tip-ok') {
+    if (act?.dataset.act === 'template') {
+      const list = store.getList(listId);
+      act.disabled = true;
+      await addPackItems(expandTemplate(tripOf(list), packPeople()), 'Šablóna');
+    } else if (act?.dataset.act === 'from-past') {
+      // Ako minule: veci z posledného balenia rovnakého typu, pre tie isté osoby (ostatné ako spoločné).
+      act.disabled = true;
+      const ppl = packPeople();
+      const src = store.itemsOf(act.dataset.src).slice().sort((a, b) => a.order - b.order);
+      await addPackItems(src.map(it => {
+        const x = parseExtra(it);
+        return { name: it.name, qty: it.qty, forWhom: ppl.includes(x.forWhom) ? x.forWhom : '', pcat: x.pcat };
+      }), 'Ako minule');
+    } else if (act?.dataset.act === 'tip-ok') {
       markSeen(TIP_KEY);
       render();
     } else if (act?.dataset.act === 'toggle' && e.detail === 0) {

@@ -60,7 +60,7 @@ test('existujúci hárok Lists dostane nový stĺpec kind raz, pri prvej synchro
   const L = { id: id(), name: 'Výlety', shared: false, kind: 'other', createdAt: T, updatedAt: T };
   sync(ta, { lists: [L] });
   assert.equal(be.sheets.Lists.data[0][10], 'kind');
-  assert.equal(be.props.SCHEMA_V, '3');
+  assert.equal(be.props.SCHEMA_V, '4');
   assert.equal(sync(ta).lists.find(l => l.id === L.id).kind, 'other');
 });
 
@@ -85,4 +85,25 @@ test('typy zoznamov, autor položky, extra polia a mená', () => {
   assert.equal(JSON.parse(got2.extra).forWhom, 'Maťo');
   assert.deepEqual(Object.keys(r.people).sort(), [A, B].sort());
   assert.equal(r.people[A], 'ja');
+});
+
+test('balenie: typ dovolenky a osoby na zozname, typ veci na položke', () => {
+  const { ta, tb, sync } = setup();
+  const L = { id: id(), name: 'Chorvátsko', shared: true, kind: 'packing', createdAt: T, updatedAt: T,
+    extra: JSON.stringify({ tripType: 'sea', people: ['Ja', 'Zuzka', 'Maťo', 'zuzka', '', 'x'.repeat(40)], evil: 1 }) };
+  sync(ta, { lists: [L] });
+  const it = { ...item(L.id, 'Plavky'), extra: JSON.stringify({ forWhom: 'Maťo', pcat: 'clothes' }) };
+  const bad = { ...item(L.id, 'Niečo'), extra: JSON.stringify({ pcat: 'rakety' }) };
+  sync(tb, { items: [it, bad] });
+  const r = sync(ta);
+  const l = r.lists.find(x => x.id === L.id);
+  assert.equal(l.kind, 'packing');
+  assert.deepEqual(JSON.parse(l.extra), { tripType: 'sea', people: ['Ja', 'Zuzka', 'Maťo', 'x'.repeat(20)] });
+  assert.deepEqual(JSON.parse(r.items.find(x => x.id === it.id).extra), { forWhom: 'Maťo', pcat: 'clothes' });
+  assert.equal(r.items.find(x => x.id === bad.id).extra, '', 'neznámy typ veci sa zahodí');
+  assert.equal(r.history.filter(h => h.displayName === 'Plavky').length, 0, 'balenie sa neukladá do histórie nákupov');
+  // úprava bez extra (starší klient) nastavenia zoznamu nezmaže
+  const { extra, ...old } = L;
+  sync(tb, { lists: [{ ...old, name: 'Chorvátsko 2027', updatedAt: T + 90_000 }] });
+  assert.equal(JSON.parse(sync(ta).lists.find(x => x.id === L.id).extra).tripType, 'sea');
 });
