@@ -33,6 +33,8 @@ const SHELL = [
   './js/views/list.js',
   './js/views/list-form.js',
   './js/views/share.js',
+  './js/views/import.js',
+  './js/import.js',
   './js/kinds.js',
   './js/views/item-editor.js',
   './js/views/settings.js',

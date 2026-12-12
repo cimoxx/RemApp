@@ -8,6 +8,7 @@ import { suggest, topItems } from '../history.js';
 import { icon, toast, undoToast, keepFocus } from '../ui.js';
 import { escapeHtml, normalize, parseQuickInput, haptic, plural } from '../util.js';
 import { openListSettings } from './list-form.js';
+import { openImportSheet } from './import.js';
 import { filterHistory } from '../hidden.js';
 
 // História pre návrhy: bez položiek zo zamknutých skrytých zoznamov.
@@ -184,6 +185,7 @@ export function mountList(root, ctx, listId) {
             ${past ? `<button type="button" class="btn btn-ghost btn-block" data-act="from-past" data-src="${escapeHtml(past.id)}">${icon('refresh')}<span>Ako minule: ${escapeHtml(past.name)}</span></button>` : ''}
           </div>
           <p class="state-text">Alebo píš dole – appka ti ponúkne veci z minulých dovoleniek tohto typu.</p>
+          <button type="button" class="link-btn" data-act="import">Vložiť zoznam z Excelu</button>
         </div>`;
     } else if (!items.length) {
       html = `<div class="state">
@@ -192,6 +194,7 @@ export function mountList(root, ctx, listId) {
           <p class="state-text">${shop
             ? 'Napíš dole, čo treba kúpiť, a stlač Enter. Častú položku pridáš jedným ťuknutím na čip.'
             : 'Napíš dole, čo si chceš zapísať, a stlač Enter. Podrobnosti doplníš ťuknutím na položku.'}</p>
+          <button type="button" class="link-btn" data-act="import">Vložiť zoznam z Excelu</button>
         </div>`;
     } else {
       const groups = new Map();
@@ -482,6 +485,14 @@ export function mountList(root, ctx, listId) {
     input.focus();
   });
 
+  // Vložený viacriadkový text (bunky z Excelu, zoznam z poznámok) → okno importu s náhľadom.
+  input.addEventListener('paste', e => {
+    const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+    if (!/[\n\t]/.test(text.trim())) return;
+    e.preventDefault();
+    openImportSheet(listId, { text });
+  });
+
   input.addEventListener('input', () => {
     active = -1;
     renderSuggest();
@@ -548,7 +559,9 @@ export function mountList(root, ctx, listId) {
   itemsEl.addEventListener('click', async e => {
     const act = e.target.closest('[data-act]');
     // Krúžok z klávesnice (Enter/medzerník na tlačidle). Dotyk a myš rieši pointer gesto.
-    if (act?.dataset.act === 'template') {
+    if (act?.dataset.act === 'import') {
+      openImportSheet(listId);
+    } else if (act?.dataset.act === 'template') {
       const list = store.getList(listId);
       act.disabled = true;
       await addPackItems(expandTemplate(tripOf(list), packPeople()), 'Šablóna');

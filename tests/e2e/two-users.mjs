@@ -551,6 +551,43 @@ try {
     step('Balenie: typ dovolenky, osoby, šablóna, pridávanie pre osobu, návrhy, baliť znova, kópia, „Ako minule“');
   }
 
+  // ---------------------------------------------------------------- import z Excelu (kopírovať → vložiť)
+  {
+    await a.page.goto(BASE + '#/');
+    await a.page.click('.list-card:has-text("Lidl") [data-act=open]');
+    await a.page.waitForSelector('#add-input');
+    // vloženie viacriadkového textu do poľa otvorí import s náhľadom
+    await a.page.focus('#add-input');
+    await a.page.evaluate(text => {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', text);
+      document.querySelector('#add-input').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, 'Položka\tPočet\tOddelenie\nMaslo\t2\tMliečne\nPivo\t6 ks\tNápoje\nPapriky\t3\t');
+    await a.page.waitForSelector('.sheet .imp-row');
+    await sleep(450);
+    assert.equal(await a.page.isChecked('.sheet [name=header]'), true, 'hlavička rozpoznaná');
+    assert.deepEqual(await a.page.$$eval('.sheet [data-col]', s => s.map(x => x.value)), ['name', 'qty', 'cat']);
+    assert.equal(await a.page.textContent('.sheet [data-act=import]'), 'Pridať 3 položky');
+    await a.page.locator('.sheet').screenshot({ path: path.join(SHOTS, '21-import.png') });
+    await a.page.click('.sheet [data-act=import]');
+    await a.page.waitForSelector('.toast:has-text("Z Excelu pridané: 3")');
+    await a.page.waitForSelector('.item-row:has-text("Maslo") .item-qty:has-text("2 ks")');
+    assert.ok(await a.page.$('.item-row:has-text("Pivo")'));
+    // cez nastavenia zoznamu do balenia: nové meno pribudne medzi osoby
+    await a.page.goto(BASE + '#/');
+    await a.page.click('.list-card:has-text("Grécko") [data-act=open]');
+    await a.page.click('[data-act=settings]');
+    await a.page.click('.sheet [data-act=import]');
+    await a.page.waitForSelector('.sheet [name=paste]');
+    await sleep(450);
+    await a.page.fill('.sheet [name=paste]', 'Vec\tKomu\nŠnorchel\tBabka\nKrém na tvár\tSpoločné');
+    await a.page.waitForSelector('.sheet .imp-row');
+    assert.match(await a.page.textContent('.sheet #imp-preview'), /pribudne: Babka/);
+    await a.page.click('.sheet [data-act=import]');
+    await a.page.waitForSelector('.group[aria-label="Babka"] .item-row:has-text("Šnorchel")');
+    step('Import z Excelu: vloženie do poľa (hlavička, stĺpce, množstvo, oddelenie) a do balenia s novou osobou');
+  }
+
   // ---------------------------------------------------------------- skratky na ikone a zdieľanie do appky
   {
     await a.page.goto(BASE + '#/last');

@@ -5,6 +5,7 @@ import { normalize, parseQuickInput, plural, capitalize, parseSharedText } from 
 import { guessCategory, normalizeOrder, DEFAULT_ORDER } from '../js/categories.js';
 import { mergeHistory, suggest, topItems, historyToForget } from '../js/history.js';
 import { expandTemplate, guessPackCat, TEMPLATES } from '../js/kinds.js';
+import { parseTable, detectColumns, rowsToEntries, toIsoDate } from '../js/import.js';
 
 const DAY = 864e5;
 const NOW = 1_800_000_000_000;
@@ -205,4 +206,46 @@ test('balenie: šablóna podľa osôb (každý / spoločné / dieťa v tábore)'
   assert.ok(nobody.every(e => e.forWhom === ''));
   assert.equal(nobody.length, TEMPLATES.mountains.length);
   for (const [t, list] of Object.entries(TEMPLATES)) for (const [n, c] of list) assert.ok(c, `${t}/${n} má typ veci`);
+});
+
+test('import z Excelu: tabulátory, úvodzovky a prázdne riadky', () => {
+  assert.deepEqual(parseTable('Mlieko\t2\nChlieb\t\n\n"Syr\nEidam"\t1 kg\n'), [['Mlieko', '2'], ['Chlieb', ''], ['Syr Eidam', '1 kg']]);
+  assert.deepEqual(parseTable('mlieko\nchlieb'), [['mlieko'], ['chlieb']]);
+  assert.deepEqual(parseTable(''), []);
+});
+
+test('import z Excelu: hlavička, odhad stĺpcov a prevod hodnôt', () => {
+  // s hlavičkou, nákup
+  let rows = parseTable('Položka\tPočet\tOddelenie\tPoznámka\nMlieko\t2\tMliečne\tpolotučné\nRožky\t6 ks\tPečivo\t');
+  let d = detectColumns(rows, '');
+  assert.deepEqual(d, { header: true, map: ['name', 'qty', 'cat', 'note'] });
+  let { entries } = rowsToEntries(rows, d.map, { kind: '', header: d.header });
+  assert.deepEqual(entries, [
+    { name: 'Mlieko', qty: '2 ks', note: 'polotučné', category: 'mliecne' },
+    { name: 'Rožky', qty: '6 ks', note: '', category: 'pecivo' }]);
+  // bez hlavičky: druhý stĺpec množstvo, tretí poznámka
+  rows = parseTable('Banány\t1 kg\tzrelé\nJablká\t2\t');
+  assert.deepEqual(detectColumns(rows, '').map, ['name', 'qty', 'note']);
+  // darčeky: cena a pre koho
+  rows = parseTable('Darček\tPre koho\tCena\nLego\tMaťo\t24,90 €');
+  d = detectColumns(rows, 'gifts');
+  ({ entries } = rowsToEntries(rows, d.map, { kind: 'gifts', header: d.header }));
+  assert.deepEqual(JSON.parse(entries[0].extra), { forWhom: 'Maťo', price: '24.90' });
+  // výlety: dátum bez hlavičky
+  rows = parseTable('Tatry\t12. 6.\nViedeň\t3.10.2027');
+  assert.deepEqual(detectColumns(rows, 'trips').map, ['name', 'date']);
+  ({ entries } = rowsToEntries(rows, ['name', 'date'], { kind: 'trips' }));
+  assert.equal(JSON.parse(entries[1].extra).date, '2027-10-03');
+  // filmy: hodnotenie hviezdičkami
+  ({ entries } = rowsToEntries(parseTable('Duna\t★★★★☆'), ['name', 'rating'], { kind: 'movies' }));
+  assert.equal(JSON.parse(entries[0].extra).rating, '4');
+  // balenie: osoby (nové mená sa vrátia), typ veci podľa názvu alebo stĺpca
+  rows = parseTable('Vec\tKomu\tTyp\nPlavky\tmaťo\t\nLekárnička\tSpoločné\t\nKniha\tBabka\tPre deti');
+  d = detectColumns(rows, 'packing');
+  const r = rowsToEntries(rows, d.map, { kind: 'packing', header: d.header, people: ['Ja', 'Maťo'] });
+  assert.deepEqual(r.entries.map(e => JSON.parse(e.extra)), [
+    { pcat: 'clothes', forWhom: 'Maťo' }, { pcat: 'meds' }, { pcat: 'kids', forWhom: 'Babka' }]);
+  assert.deepEqual(r.newPeople, ['Babka']);
+  assert.equal(toIsoDate('31.2.'), toIsoDate('31.2.'));
+  assert.equal(toIsoDate('1. 13. 2027'), '');
 });

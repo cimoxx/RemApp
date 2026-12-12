@@ -3,6 +3,7 @@ import * as store from '../store.js';
 import { openSheet, confirmDialog, toast, undoToast, icon } from '../ui.js';
 import { escapeHtml } from '../util.js';
 import * as hidden from '../hidden.js';
+import { openImportSheet } from './import.js';
 import { KINDS, TRIP_TYPES, listExtra } from '../kinds.js';
 
 const SHARE_HELP_ON = 'Zoznam aj jeho položky vidí a upravuje aj partner.';
@@ -141,6 +142,7 @@ export function openListSettings(listId, { onDeleted, onDuplicated } = {}) {
       <div class="sheet-actions">
         ${hasChecked && l.kind === 'packing' ? `<button type="button" class="btn btn-ghost btn-block" data-act="unpack">${icon('refresh')}<span>Odznačiť všetko (baliť znova)</span></button>` : ''}
         ${hasChecked ? `<button type="button" class="btn btn-ghost btn-block" data-act="clear">${icon('check')}<span>Vymazať odškrtnuté</span></button>` : ''}
+        <button type="button" class="btn btn-ghost btn-block" data-act="import">${icon('download')}<span>Vložiť z Excelu</span></button>
         <button type="button" class="btn btn-ghost btn-block" data-act="duplicate">${icon('plus')}<span>${l.kind === 'packing' ? 'Kopírovať na ďalšiu dovolenku' : 'Vytvoriť kópiu zoznamu'}</span></button>
         <button type="button" class="btn btn-danger-ghost btn-block" data-act="delete">${icon('trash')}<span>Zmazať zoznam</span></button>
       </div>`
@@ -178,6 +180,10 @@ export function openListSettings(listId, { onDeleted, onDuplicated } = {}) {
     const n = await store.uncheckAll(listId);
     await s.close();
     toast(`Odznačené: ${n}. Môžeš baliť znova.`, { type: 'success' });
+  });
+  s.root.querySelector('[data-act=import]').addEventListener('click', async () => {
+    await s.close();
+    openImportSheet(listId);
   });
   s.root.querySelector('[data-act=duplicate]').addEventListener('click', async () => {
     const copy = await store.duplicateList(listId, `${l.name} – kópia`);

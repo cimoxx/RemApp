@@ -1188,3 +1188,13 @@ html.locked .auth-screen { display: flex; }
 .pill-opt > span { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: 999px; font-size: 13.5px; font-weight: 700; background: var(--bg-card); }
 .pill-opt input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
 .pill-opt input:focus-visible + span { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+
+/* Import z Excelu */
+.import-text { min-height: 120px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; line-height: 1.4; white-space: pre; }
+.imp-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.imp-col .field-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.imp-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.imp-row { display: flex; align-items: baseline; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
+.imp-name { font-weight: 700; flex-shrink: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-meta { color: var(--text-dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-body > .card-help:first-child { margin: 0 0 6px; }

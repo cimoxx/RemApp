@@ -1,6 +1,15 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.12.0',
+    date: '2026-12-12',
+    changes: [
+      'Import z Excelu a Google Sheets: označ bunky, skopíruj a vlož ich do poľa „Pridať položku“. Otvorí sa náhľad a appka pridá položky naraz.',
+      'Appka rozpozná hlavičku a stĺpce (názov, množstvo, poznámka, oddelenie, pre koho, cena, dátum, hodnotenie). Ak sa pomýli, stĺpec prestavíš v náhľade.',
+      'Import nájdeš aj v nastaveniach zoznamu (⋮ → Vložiť z Excelu) a v prázdnom zozname. Pri balení pribudnú nové mená zo stĺpca „Komu“ medzi osoby.'
+    ]
+  },
+  {
     version: '1.11.0',
     date: '2026-12-12',
     changes: [
