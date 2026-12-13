@@ -591,6 +591,7 @@ try {
 
   // ---------------------------------------------------------------- záložky, skupiny, archív, vyhľadávanie
   {
+    await a.page.waitForSelector('.overlay', { state: 'detached' }); // dozatváraný sheet importu (vracia históriu)
     await a.page.goto(BASE + '#/');
     await a.page.waitForSelector('.home-tabs [data-tab="all"]');
     const tabs = await a.page.$$eval('.home-tabs .tab-chip', t => t.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
@@ -790,6 +791,12 @@ try {
     await openSettings(a.page, 'voice');
     await a.page.check('[name=voice-mode][value=direct]', { force: true });
     await a.page.check('[name=voice-pause][value=long]', { force: true });
+    // vzhľad: ružová, vždy tmavý
+    await openSettings(a.page, 'look');
+    await a.page.check('[name=skin][value=pink]', { force: true });
+    await a.page.check('[name=theme-mode][value=dark]', { force: true });
+    await a.page.waitForFunction(() => document.documentElement.dataset.skin === 'pink' && document.documentElement.dataset.mode === 'dark');
+    await shot(a.page, '25-look-settings');
     const hasWake = await a.page.evaluate(() => 'wakeLock' in navigator);
     if (hasWake) {
       await openSettings(a.page, 'wake');
@@ -821,11 +828,13 @@ try {
     await openSettings(b.page, 'voice');
     await synced(b.page);
     assert.ok(await b.page.isChecked('[name=voice-pause][value=medium]'), 'B má predvolenú pauzu');
+    assert.equal(await b.page.evaluate(() => document.documentElement.dataset.skin), 'azure', 'B má svoju farbu');
     await b.ctx.close(); // tretí prehliadač by sa do pamäte nezmestil
     await a.ctx.close();
     // „nové zariadenie“: čistý prehliadač, prázdny localStorage aj IndexedDB
     const a2 = await user(A);
     await synced(a2.page);
+    await a2.page.waitForFunction(() => document.documentElement.dataset.skin === 'pink' && document.documentElement.dataset.mode === 'dark', null, { timeout: 5000 });
     const ls = await a2.page.evaluate(() => Object.keys(localStorage).filter(k => /voice|keep_awake|tip_/.test(k)));
     assert.deepEqual(ls, [], 'nové zariadenie nemá nič lokálne');
     assert.equal(await a2.page.evaluate(async () => (await import('./js/store.js')).getPref('ui.lostSetting')), 'zachránené', 'zahodené nastavenie sa doplnilo na server');

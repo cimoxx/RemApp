@@ -9,6 +9,7 @@ import { openListForm } from './list-form.js';
 import * as hidden from '../hidden.js';
 import * as push from '../push.js';
 import { getUi, setUi } from '../ui-prefs.js';
+import { logoSvg } from '../theme.js';
 
 const TAB_KEY = 'remapp_home_tab';
 const PUSH_ASK_NO = 'remapp_push_ask_no'; // „Nie, tu nie“ platí iba pre toto zariadenie
@@ -67,7 +68,7 @@ export function mountHome(root, ctx) {
   root.innerHTML = `
     <header class="topbar">
       <div class="brand">
-        <img class="brand-logo" src="icons/icon-192.png" alt="" width="46" height="46" draggable="false">
+        <span class="brand-logo app-logo" aria-hidden="true">${logoSvg()}</span>
         <div class="brand-text">
           <h1 class="brand-name">Zoznamy</h1>
           <div class="brand-sub">Pre nás dvoch</div>

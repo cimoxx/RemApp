@@ -12,6 +12,7 @@ import { call } from '../api.js';
 import { getToken } from '../auth.js';
 import { WAKE_MODES, wakeSupported, getWakeMode, setWakeMode, isWakeActive, onWakeChange } from '../wake.js';
 import { resetTip, setUi } from '../ui-prefs.js';
+import { SKINS, SWATCH, MODES as THEME_MODES, getSkin, getMode, setSkin, setMode, isDark, onThemeChange, logoSvg } from '../theme.js';
 import { MODES, PAUSES, getVoiceMode, setVoiceMode, getVoicePause, setVoicePause, voiceSupported } from '../voice.js';
 
 const STATUS_TEXT = {
@@ -35,13 +36,14 @@ const SECTIONS = {
   history: ['História položiek', 'clock'],
   stats: ['Prehľad nákupov', 'chart'],
   backup: ['Záloha', 'download'],
+  look: ['Vzhľad', 'palette'],
   about: ['O aplikácii', 'info']
 };
 const GROUPS = [
   ['Nákup', ['help', 'voice', 'wake', 'categories']],
   ['Zdieľanie a súkromie', ['notify', 'hidden']],
   ['Dáta', ['sync', 'history', 'stats', 'backup']],
-  ['Aplikácia', ['about']]
+  ['Aplikácia', ['look', 'about']]
 ];
 
 export function mountSettings(root, ctx, sub = '') {
@@ -202,6 +204,21 @@ export function mountSettings(root, ctx, sub = '') {
         <button type="button" class="btn btn-ghost btn-block" data-act="backup-txt">${icon('download')}<span>Stiahnuť ako text</span></button>
       </section>
 
+      <section class="card" id="look-card" data-section="look">
+        <h2 class="card-title">Vzhľad</h2>
+        <h3 class="look-label">Farba</h3>
+        <div class="skin-grid" id="skin-grid" role="radiogroup" aria-label="Farba appky"></div>
+        <h3 class="look-label look-mode-title">Režim</h3>
+        <div class="voice-mode" role="radiogroup" aria-label="Svetlý alebo tmavý režim">
+          ${Object.entries(THEME_MODES).map(([k, [label, help]]) => `
+            <label class="cat-opt">
+              <input type="radio" name="theme-mode" value="${k}" ${getMode() === k ? 'checked' : ''}>
+              <span><b>${escapeHtml(label)}</b><small>${escapeHtml(help)}</small></span>
+            </label>`).join('')}
+        </div>
+        <p class="card-help">Vzhľad sa ukladá k tvojmu účtu, takže ho máš rovnaký na každom zariadení. Partner si vyberá svoj. Ikona na ploche telefónu ostáva azúrová – tú si appka meniť nevie.</p>
+      </section>
+
       <section class="card" data-section="about">
         <h2 class="card-title">O aplikácii</h2>
         <p class="about">Zoznamy <b>v${escapeHtml(self.APP_VERSION)}</b> · zdieľané zoznamy z rodiny Flow</p>
@@ -240,6 +257,7 @@ export function mountSettings(root, ctx, sub = '') {
       case 'history': return plural(store.mergedHistory().size, ['položka', 'položky', 'položiek']);
       case 'stats': return 'Čo kupujete najčastejšie';
       case 'backup': return 'Google Drive a stiahnutie do telefónu';
+      case 'look': return `${SKINS[getSkin()]} · ${THEME_MODES[getMode()][0].toLowerCase()}`;
       case 'about': return `Verzia ${self.APP_VERSION} · novinky`;
       default: return '';
     }
@@ -291,6 +309,26 @@ export function mountSettings(root, ctx, sub = '') {
   };
   const offWake = onWakeChange(renderWake);
   renderWake();
+  const renderSkins = () => {
+    const cur = getSkin();
+    $('#skin-grid').innerHTML = Object.entries(SKINS).map(([k, label]) => `
+      <label class="skin-opt" style="--sw: ${SWATCH[k][isDark() ? 1 : 0]}">
+        <input type="radio" name="skin" value="${k}" ${cur === k ? 'checked' : ''}>
+        <span class="skin-logo" aria-hidden="true">${logoSvg()}</span>
+        <span class="skin-name">${escapeHtml(label)}</span>
+      </label>`).join('');
+  };
+  renderSkins();
+  const offTheme = onThemeChange(() => { renderSkins(); renderMenu(); });
+  $('#look-card').addEventListener('change', e => {
+    if (e.target.name === 'skin') {
+      setSkin(e.target.value);
+      toast(`Farba: ${SKINS[e.target.value].toLowerCase()}`, { type: 'success' });
+    } else if (e.target.name === 'theme-mode') {
+      setMode(e.target.value);
+      toast(`Režim: ${THEME_MODES[e.target.value][0].toLowerCase()}`, { type: 'success' });
+    }
+  });
   $('#wake-card').addEventListener('change', e => {
     if (e.target.name !== 'wake-mode') return;
     setWakeMode(e.target.value);
@@ -767,6 +805,7 @@ export function mountSettings(root, ctx, sub = '') {
     destroy() {
       offStatus();
       offWake();
+      offTheme();
       document.removeEventListener('visibilitychange', onFocusBack);
     }
   };

@@ -29,29 +29,103 @@
   --tap: 44px;
   --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Outfit', var(--font);
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg-main: #0b0f1a;
-    --bg-card: #161d2f;
-    --bg-soft: #1b263a;
-    --text-main: #f1f5f9;
-    --text-dim: #94a3b8;
-    --text-soft: #64748b;
-    --border: #242f48;
-    --accent: #38cdf5;
-    --accent-strong: #22c4f0;
-    --accent-soft: rgba(56, 205, 245, 0.12);
-    --accent-ink: #031e2d;
-    --accent-rgb: 56, 205, 245;
-    --warn-text: #fbbf24;
-    --danger: #fb7185;
-    --danger-soft: rgba(251, 113, 133, 0.12);
-    --shadow-soft: 0 12px 30px rgba(0, 0, 0, 0.22);
-    --shadow-dock: 0 -10px 30px rgba(0, 0, 0, 0.3);
-  }
+/* Režim (Automaticky / Svetlý / Tmavý) a skin (farba) nastavuje js/theme-boot.js a js/theme.js
+   cez <html data-mode="light|dark" data-skin="…">. Kontrast každého skinu je overený:
+   --accent-strong ako text na bielej / karte ≥ 4,5 : 1, --accent-ink na --accent ≥ 4,5 : 1. */
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --bg-main: #0b0f1a;
+  --bg-card: #161d2f;
+  --bg-soft: #1b263a;
+  --text-main: #f1f5f9;
+  --text-dim: #94a3b8;
+  --text-soft: #64748b;
+  --border: #242f48;
+  --warn-text: #fbbf24;
+  --danger: #fb7185;
+  --danger-soft: rgba(251, 113, 133, 0.12);
+  --shadow-soft: 0 12px 30px rgba(0, 0, 0, 0.22);
+  --shadow-dock: 0 -10px 30px rgba(0, 0, 0, 0.3);
+}
+:root[data-mode="dark"] {
+  --accent: #38cdf5;
+  --accent-strong: #22c4f0;
+  --accent-soft: rgba(56, 205, 245, 0.12);
+  --accent-ink: #031e2d;
+  --accent-rgb: 56, 205, 245;
+}
+:root[data-skin="green"] {
+  --accent: #10b981;
+  --accent-strong: #047857;
+  --accent-soft: rgba(16, 185, 129, 0.1);
+  --accent-ink: #052e1f;
+  --accent-rgb: 16, 185, 129;
+}
+:root[data-skin="green"][data-mode="dark"] {
+  --accent: #34d399;
+  --accent-strong: #34d399;
+  --accent-soft: rgba(52, 211, 153, 0.12);
+  --accent-ink: #052e1f;
+  --accent-rgb: 52, 211, 153;
+}
+:root[data-skin="indigo"] {
+  --accent: #4f46e5;
+  --accent-strong: #4338ca;
+  --accent-soft: rgba(79, 70, 229, 0.1);
+  --accent-ink: #ffffff;
+  --accent-rgb: 79, 70, 229;
+}
+:root[data-skin="indigo"][data-mode="dark"] {
+  --accent: #818cf8;
+  --accent-strong: #a5b4fc;
+  --accent-soft: rgba(129, 140, 248, 0.12);
+  --accent-ink: #0f0c3a;
+  --accent-rgb: 129, 140, 248;
+}
+:root[data-skin="violet"] {
+  --accent: #9333ea;
+  --accent-strong: #7e22ce;
+  --accent-soft: rgba(147, 51, 234, 0.1);
+  --accent-ink: #ffffff;
+  --accent-rgb: 147, 51, 234;
+}
+:root[data-skin="violet"][data-mode="dark"] {
+  --accent: #c084fc;
+  --accent-strong: #d8b4fe;
+  --accent-soft: rgba(192, 132, 252, 0.12);
+  --accent-ink: #2a0a45;
+  --accent-rgb: 192, 132, 252;
+}
+:root[data-skin="pink"] {
+  --accent: #d0246f;
+  --accent-strong: #be185d;
+  --accent-soft: rgba(208, 36, 111, 0.1);
+  --accent-ink: #ffffff;
+  --accent-rgb: 208, 36, 111;
+}
+:root[data-skin="pink"][data-mode="dark"] {
+  --accent: #f472b6;
+  --accent-strong: #f9a8d4;
+  --accent-soft: rgba(244, 114, 182, 0.12);
+  --accent-ink: #3b0a24;
+  --accent-rgb: 244, 114, 182;
+}
+:root[data-skin="orange"] {
+  --accent: #f97316;
+  --accent-strong: #c2410c;
+  --accent-soft: rgba(249, 115, 22, 0.1);
+  --accent-ink: #2a1203;
+  --accent-rgb: 249, 115, 22;
+}
+:root[data-skin="orange"][data-mode="dark"] {
+  --accent: #fb923c;
+  --accent-strong: #fdba74;
+  --accent-soft: rgba(251, 146, 60, 0.12);
+  --accent-ink: #2a1203;
+  --accent-rgb: 251, 146, 60;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -136,6 +210,29 @@ html.locked .app { visibility: hidden; }
 }
 .brand-icon .icon { width: 22px; height: 22px; }
 .brand-logo { width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0; box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.3); }
+/* Logo kreslené v CSS: farba sa riadi skinom (ikona na ploche ostáva azúrová). */
+.app-logo {
+  display: inline-grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--accent) 40%, #fff) 0%, var(--accent) 72%, color-mix(in srgb, var(--accent) 85%, #000) 100%);
+  color: color-mix(in srgb, var(--accent) 15%, #050a14);
+}
+.skin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.skin-opt { position: relative; display: grid; justify-items: center; gap: 6px; padding: 12px 6px 10px; border: 1.5px solid var(--border); border-radius: var(--radius); background: var(--bg-card); cursor: pointer; min-height: var(--tap); }
+.skin-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.skin-logo {
+  width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--sw) 40%, #fff) 0%, var(--sw) 72%, color-mix(in srgb, var(--sw) 85%, #000) 100%);
+  color: color-mix(in srgb, var(--sw) 15%, #050a14);
+}
+.skin-logo svg { width: 76%; height: 76%; }
+.skin-name { font-size: 13px; font-weight: 700; }
+.skin-opt:has(input:checked) { border-color: var(--sw); background: color-mix(in srgb, var(--sw) 10%, var(--bg-card)); }
+.skin-opt:has(input:checked) .skin-name::after { content: ' ✓'; }
+.skin-opt:has(input:focus-visible) { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+.look-label { margin: 0 0 10px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
+.look-mode-title { margin-top: 20px; }
+.app-logo svg { width: 76%; height: 76%; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.25)); }
 .brand { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .brand-name { font-size: 22px; font-weight: 800; line-height: 1; }
 .brand-sub { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; }

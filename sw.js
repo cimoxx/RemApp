@@ -37,6 +37,8 @@ const SHELL = [
   './js/import.js',
   './js/organize.js',
   './js/ui-prefs.js',
+  './js/theme.js',
+  './js/theme-boot.js',
   './js/kinds.js',
   './js/views/item-editor.js',
   './js/views/settings.js',

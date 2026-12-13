@@ -61,7 +61,7 @@ export async function showSignIn(holder, { onLogin, onStatus }) {
   }
   holder.innerHTML = '';
   google.accounts.id.renderButton(holder, {
-    theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'filled_black' : 'outline',
+    theme: document.documentElement.dataset.mode === 'dark' ? 'filled_black' : 'outline',
     size: 'large',
     shape: 'pill',
     text: 'signin_with',

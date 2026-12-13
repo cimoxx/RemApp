@@ -8,6 +8,7 @@ import * as sync from './js/sync.js';
 import * as auth from './js/auth.js';
 import * as push from './js/push.js';
 import * as uiPrefs from './js/ui-prefs.js';
+import { initTheme } from './js/theme.js';
 import { closeAllSheets, icon, toast } from './js/ui.js';
 import { mountHome } from './js/views/home.js';
 import { mountList } from './js/views/list.js';
@@ -340,6 +341,7 @@ function registerServiceWorker() {
 async function boot() {
   window.__remappBooted = true; // poistka v js/boot-guard.js: moduly sa načítali
   registerServiceWorker();
+  initTheme();
   initWakeLock();
   hidden.initHidden({
     logout,

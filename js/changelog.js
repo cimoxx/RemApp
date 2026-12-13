@@ -1,6 +1,17 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.17.0',
+    date: '2026-12-13',
+    changes: [
+      'Vzhľad (Nastavenia → Aplikácia → Vzhľad): vyber si farbu appky – azúrová, zelená, indigo, fialová, ružová alebo oranžová – a režim automaticky, svetlý alebo tmavý.',
+      'Vzhľad sa ukladá k tvojmu účtu, takže ho máš na každom zariadení. Partner si nastavuje svoj.',
+      'Logo v appke sa prefarbí podľa zvolenej farby. Ikona na ploche telefónu ostáva azúrová.',
+      'Každá farba má overenú čitateľnosť v svetlom aj tmavom režime.',
+      'Spodná lišta telefónu: po opätovnom pridaní appky na plochu už nebude zelená.'
+    ]
+  },
+  {
     version: '1.16.0',
     date: '2026-12-13',
     changes: [
