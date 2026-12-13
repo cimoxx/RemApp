@@ -682,7 +682,7 @@ try {
     await openSettings(a.page, 'backup');
     const [dl] = await Promise.all([a.page.waitForEvent('download'), a.page.click('[data-act=backup-json]')]);
     const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
-    assert.equal(data.app, 'RemApp');
+    assert.equal(data.app, 'Zoznamy');
     assert.ok(data.lists.some(l => l.name === 'Vianoce' && l.items.some(i => i.name === 'Lego')));
     // online záloha v Google Drive (A je správca – prvý v ALLOWED_EMAILS)
     await a.page.waitForSelector('#backup-online [data-bk=now]');

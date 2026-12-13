@@ -1,4 +1,4 @@
-# RemApp – nákupné zoznamy
+# Zoznamy (repozitár RemApp) – zdieľané zoznamy pre dvoch
 
 Rýchla PWA na nákupné zoznamy pre dvoch. Pamätá si minulé nákupy, zoznamy sa dajú zdieľať s partnerom alebo nechať súkromné. Celé UI je po slovensky a vizuálne patrí do rodiny appky **Flow**.
 
@@ -188,7 +188,7 @@ Nové stĺpce `Items.createdBy` a `Items.extra` (JSON s poľami podľa typu: pre
 
 ### 6d. Aktualizácia na backend v1.4 (online zálohy)
 
-Zálohy sú kópie celej tabuľky v Google Drive vlastníka skriptu, v priečinku **RemApp zálohy**. Spravuje ich iba správca: Script Property `ADMIN_EMAIL`, inak **prvý email v `ALLOWED_EMAILS`**.
+Zálohy sú kópie celej tabuľky v Google Drive vlastníka skriptu, v priečinku **Zoznamy zálohy**. Spravuje ich iba správca: Script Property `ADMIN_EMAIL`, inak **prvý email v `ALLOWED_EMAILS`**.
 
 1. Vlož nový `Code.gs` a ulož.
 2. Spusti **`setup()`** a potvrď nové oprávnenie (**Google Drive**). Vytvorí priečinok a denný trigger `scheduledBackup` (o 3:00; pri týždennom režime zálohuje raz za 7 dní).

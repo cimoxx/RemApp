@@ -69,8 +69,8 @@ export function mountHome(root, ctx) {
       <div class="brand">
         <img class="brand-logo" src="icons/icon-192.png" alt="" width="46" height="46" draggable="false">
         <div class="brand-text">
-          <h1 class="brand-name">RemApp</h1>
-          <div class="brand-sub">Nákupné zoznamy</div>
+          <h1 class="brand-name">Zoznamy</h1>
+          <div class="brand-sub">Pre nás dvoch</div>
         </div>
       </div>
       <div class="topbar-actions">

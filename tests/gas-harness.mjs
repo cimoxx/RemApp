@@ -79,7 +79,7 @@ export function createBackend({ realTime = false } = {}) {
     }
   });
   const folderObj = d => ({
-    getId: () => d.id, getUrl: () => 'https://drive/folder/' + d.id, isTrashed: () => d.trashed,
+    getId: () => d.id, getName: () => d.name, setName: n => { d.name = n; }, getUrl: () => 'https://drive/folder/' + d.id, isTrashed: () => d.trashed,
     getFilesByType: () => {
       const list = [...drive.files.values()].filter(f => f.folderId === d.id && !f.trashed);
       let i = 0;

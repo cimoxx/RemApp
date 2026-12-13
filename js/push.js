@@ -75,13 +75,13 @@ async function register(email) {
 /** Zapne upozornenia. Musí sa volať priamo z ťuknutia (iOS inak povolenie nezobrazí). */
 export async function enable(email) {
   const s = support();
-  if (s === 'needs-install') throw new Error('Na iPhone najprv pridaj RemApp na plochu a otvor ju odtiaľ.');
+  if (s === 'needs-install') throw new Error('Na iPhone najprv pridaj appku na plochu a otvor ju odtiaľ.');
   if (s === 'unsupported') throw new Error('Tento prehliadač push upozornenia nepodporuje.');
   if (s === 'unconfigured') throw new Error('Upozornenia ešte nie sú nastavené (README, krok 7).');
   const p = await Notification.requestPermission();
   if (p !== 'granted') {
     throw new Error(p === 'denied'
-      ? 'Upozornenia sú pre RemApp zablokované. Povoľ ich v nastaveniach stránky alebo telefónu.'
+      ? 'Upozornenia sú pre túto appku zablokované. Povoľ ich v nastaveniach stránky alebo telefónu.'
       : 'Povolenie na upozornenia nebolo udelené.');
   }
   await register(email);

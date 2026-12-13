@@ -110,3 +110,14 @@ test('zmazanie zálohy', () => {
   assert.equal(r.backups.length, 0);
   assert.equal(call(ta, 'backupDelete', { id: b.id }).code, 'not_found');
 });
+
+test('starý priečinok „RemApp zálohy“ sa pri ďalšej zálohe premenuje na „Zoznamy zálohy“ (zálohy ostanú)', () => {
+  const { be, ta, call } = setup();
+  assert.equal(call(ta, 'backupNow').ok, true);
+  const folder = [...be.drive.folders.values()][0];
+  folder.name = 'RemApp zálohy';
+  assert.equal(call(ta, 'backupNow').ok, true);
+  assert.equal(be.drive.folders.size, 1);
+  assert.equal(folder.name, 'Zoznamy zálohy');
+  assert.equal(call(ta, 'backupList').backups.length, 2);
+});

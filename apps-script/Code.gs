@@ -21,7 +21,7 @@
  * prístup okamžite. UrlFetch (tokeninfo) sa volá iba pri prihlásení.
  */
 
-const BACKEND_VERSION = '1.8.0';
+const BACKEND_VERSION = '1.8.1';
 // Zvýš pri pridaní stĺpca do SCHEMA: ensureSchema_() potom raz doplní hlavičky v existujúcich hárkoch.
 const SCHEMA_VERSION = '4';
 const SESSION_DAYS = 30;
@@ -63,7 +63,7 @@ const SHARED_OWNER = '*';
 
 function doGet() {
   // Žiadne dáta ani verzia bez prihlásenia.
-  return json_({ ok: false, code: 'use_post', message: 'RemApp API prijíma iba POST požiadavky.' });
+  return json_({ ok: false, code: 'use_post', message: 'API appky Zoznamy prijíma iba POST požiadavky.' });
 }
 
 function doPost(e) {
@@ -138,7 +138,7 @@ function login_(credential) {
 
   const email = String(info.email || '').toLowerCase();
   if (allowedEmails_(props).indexOf(email) < 0) {
-    throw fail_('not_allowed', 'Účet ' + email + ' nemá prístup k RemApp.');
+    throw fail_('not_allowed', 'Účet ' + email + ' nemá prístup k appke Zoznamy.');
   }
 
   // Krstné meno do notifikácií („Zuzka pridala…“). Dá sa prepísať v nastaveniach (Prefs „profile“).
@@ -194,7 +194,7 @@ function authenticate_(token) {
     store.deleteProperty(key);
     throw fail_('auth', 'Prihlásenie vypršalo. Prihlás sa znova.');
   }
-  if (allowedEmails_(props).indexOf(s.email) < 0) throw fail_('not_allowed', 'Účet ' + s.email + ' už nemá prístup k RemApp.');
+  if (allowedEmails_(props).indexOf(s.email) < 0) throw fail_('not_allowed', 'Účet ' + s.email + ' už nemá prístup k appke Zoznamy.');
   // Kĺzavá platnosť: pri používaní sa sedenie predĺži, takže sa netreba každý mesiac prihlasovať.
   if (s.exp - Date.now() < SESSION_DAYS * 864e5 / 2) {
     store.setProperty(key, JSON.stringify({ email: s.email, exp: Date.now() + SESSION_DAYS * 864e5 }));
@@ -1118,7 +1118,7 @@ function testNotification_(email) {
     const t = loadTable_(spreadsheet_(), 'Devices');
     const sends = t.rows.filter(d => d.owner === email && d.enabled).map(d => ({
       device: d,
-      data: { type: 'test', listId: '', listName: 'RemApp', actor: '', gender: '', count: '0', names: '[]', at: String(now) }
+      data: { type: 'test', listId: '', listName: 'Zoznamy', actor: '', gender: '', count: '0', names: '[]', at: String(now) }
     }));
     if (!sends.length) throw fail_('no_devices', 'Žiadne zariadenie nemá zapnuté upozornenia.');
     const stat = deliver_(sa, sends, t, now);
@@ -1138,7 +1138,7 @@ function sendTestNotification(email) {
 
 /*
  * Záloha = kópia celej tabuľky (všetky hárky, oba účty) v Google Drive vlastníka skriptu,
- * v priečinku „RemApp zálohy“. Popis súboru: „auto“ alebo „manual“.
+ * v priečinku „Zoznamy zálohy“ (starší priečinok „RemApp zálohy“ sa premenuje). Popis súboru: „auto“ alebo „manual“.
  * Pravidelné zálohy: denný trigger scheduledBackup() o 3:00; pri týždennom režime zálohuje,
  * ak od poslednej automatickej uplynulo aspoň 6,5 dňa. Uchováva sa BACKUP_KEEP automatických
  * záloh, ručné ostávajú, kým ich nezmažeš. Spravovať a obnovovať môže iba správca.
@@ -1146,7 +1146,7 @@ function sendTestNotification(email) {
  * pred ňou sa uloží záloha aktuálneho stavu a všetci klienti dostanú úplnú synchronizáciu.
  */
 
-const BACKUP_FOLDER_NAME = 'RemApp zálohy';
+const BACKUP_FOLDER_NAME = 'Zoznamy zálohy';
 const BACKUP_FREQS = { off: 1, daily: 1, weekly: 1 };
 const BACKUP_KEEPS = { 7: 1, 14: 1, 30: 1 };
 const RESTORE_TABLES = ['Lists', 'Items', 'History', 'Prefs'];
@@ -1172,7 +1172,10 @@ function backupFolder_() {
   if (id) {
     try {
       const f = DriveApp.getFolderById(id);
-      if (!f.isTrashed()) return f;
+      if (!f.isTrashed()) {
+        if (f.getName() !== BACKUP_FOLDER_NAME) f.setName(BACKUP_FOLDER_NAME); // po premenovaní appky
+        return f;
+      }
     } catch (_) { /* priečinok zmazaný → vytvoriť nový */ }
   }
   const f = DriveApp.createFolder(BACKUP_FOLDER_NAME);
@@ -1193,7 +1196,7 @@ function backupFiles_() {
 function createBackup_(kind, label) {
   const ss = spreadsheet_();
   const when = Utilities.formatDate(new Date(), NOTIFY_TZ, 'yyyy-MM-dd HH:mm');
-  const file = DriveApp.getFileById(ss.getId()).makeCopy('RemApp záloha ' + when + (label ? ' (' + label + ')' : ''), backupFolder_());
+  const file = DriveApp.getFileById(ss.getId()).makeCopy('Zoznamy záloha ' + when + (label ? ' (' + label + ')' : ''), backupFolder_());
   file.setDescription(kind);
   PropertiesService.getScriptProperties().setProperty('BACKUP_LAST_AT', String(Date.now()));
   return file;

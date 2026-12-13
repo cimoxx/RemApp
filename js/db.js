@@ -23,7 +23,7 @@ export function open() {
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error('Databázu blokuje iná otvorená karta RemApp.'));
+    req.onblocked = () => reject(new Error('Databázu blokuje iná otvorená karta appky Zoznamy.'));
   });
   return dbp;
 }

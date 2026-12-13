@@ -10,7 +10,7 @@ const IDLE_MS = 30 * 60 * 1000;
 export const WAKE_MODES = {
   off: ['Vypnuté', 'Obrazovka zhasne ako zvyčajne.'],
   list: ['V otvorenom zozname', 'Kým máš otvorený nákupný zoznam – ideálne do obchodu.'],
-  always: ['Vždy', 'Kým je RemApp otvorená na obrazovke.']
+  always: ['Vždy', 'Kým je appka otvorená na obrazovke.']
 };
 
 export const wakeSupported = () => typeof navigator !== 'undefined' && 'wakeLock' in navigator;

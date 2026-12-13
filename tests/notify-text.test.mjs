@@ -23,7 +23,7 @@ test('dokončený nákup, zdieľanie, test', () => {
   assert.equal(build({ type: 'done', listName: 'Lidl', actor: 'Zuzka', gender: 'f', count: '1' }).body, 'Zuzka dokončila nákup ✓ (1 položka)');
   assert.equal(build({ type: 'done', listName: 'Lidl', actor: 'Zuzka', gender: '', count: '2' }).body, 'Nákup je dokončený ✓ (2 položky) – Zuzka');
   assert.deepEqual(build({ type: 'share', listName: 'Chata', actor: 'Zuzka' }), { title: 'Chata', body: 'Zuzka s tebou zdieľa tento zoznam.' });
-  assert.equal(build({ type: 'test' }).title, 'RemApp');
+  assert.equal(build({ type: 'test' }).title, 'Zoznamy');
 });
 
 test('dve správy z toho istého zoznamu sa v telefóne zlúčia do jednej', () => {

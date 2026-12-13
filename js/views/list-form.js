@@ -144,7 +144,7 @@ export function openListSettings(listId, { onDeleted, onDuplicated, onArchived }
         <label class="toggle-row">
           <span class="toggle-text">
             <span class="toggle-label">Skryť zoznam</span>
-            <span class="toggle-help">Nezobrazí sa v prehľade${l.shared ? ' (skryje sa iba u teba)' : ''}. Otvoríš ho podržaním loga RemApp a PIN-om alebo odtlačkom prsta.</span>
+            <span class="toggle-help">Nezobrazí sa v prehľade${l.shared ? ' (skryje sa iba u teba)' : ''}. Otvoríš ho podržaním loga appky a PIN-om alebo odtlačkom prsta.</span>
           </span>
           <input type="checkbox" class="switch" name="hidden" ${hidden.isHidden(listId) ? 'checked' : ''}>
         </label>

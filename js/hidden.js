@@ -145,8 +145,8 @@ export async function enableBio() {
   const cred = await navigator.credentials.create({
     publicKey: {
       challenge: rand(32),
-      rp: { name: 'RemApp' },
-      user: { id: rand(16), name: store.state.me || 'remapp', displayName: 'RemApp – skryté zoznamy' },
+      rp: { name: 'Zoznamy' },
+      user: { id: rand(16), name: store.state.me || 'remapp', displayName: 'Zoznamy – skryté zoznamy' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
       attestation: 'none',
@@ -198,7 +198,7 @@ export function setupPin({ title = 'PIN pre skryté zoznamy' } = {}) {
       onClose: () => !done && resolve(false),
       content: `
         <form class="form" data-form>
-          <p class="card-help">Skryté zoznamy sa nezobrazia v prehľade. Otvoríš ich <b>podržaním loga RemApp</b> a týmto PIN-om. PIN má 4 až 8 číslic.</p>
+          <p class="card-help">Skryté zoznamy sa nezobrazia v prehľade. Otvoríš ich <b>podržaním loga appky</b> a týmto PIN-om. PIN má 4 až 8 číslic.</p>
           ${pinInput('pin', 'Nový PIN')}
           ${pinInput('pin2', 'Zopakuj PIN')}
           <p class="form-error" data-err hidden></p>

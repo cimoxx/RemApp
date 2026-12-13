@@ -41,7 +41,7 @@
     const count = Number(d.count) || 0;
     const who = d.actor || 'Partner';
     const g = d.gender; // 'm' | 'f' | ''
-    const title = d.listName || 'RemApp';
+    const title = d.listName || 'Zoznamy';
     const names = parseNames(d.names);
     switch (d.type) {
       case 'add': {
@@ -64,7 +64,7 @@
       case 'share':
         return { title, body: who + ' s tebou zdieľa tento zoznam.' };
       case 'test':
-        return { title: 'RemApp', body: 'Upozornenia fungujú. Takto ti dáme vedieť, keď partner niečo pridá.' };
+        return { title: 'Zoznamy', body: 'Upozornenia fungujú. Takto ti dáme vedieť, keď partner niečo pridá.' };
       default:
         return { title, body: 'V zozname sú zmeny.' };
     }

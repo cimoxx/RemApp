@@ -279,7 +279,7 @@ function errorText(code) {
   switch (code) {
     case 'not-allowed':
     case 'service-not-allowed':
-      return 'Mikrofón je zablokovaný. Povoľ ho pre RemApp v nastaveniach prehliadača.';
+      return 'Mikrofón je zablokovaný. Povoľ ho pre túto appku v nastaveniach prehliadača.';
     case 'no-speech':
       return 'Nič som nepočul. Skús to znova a hovor bližšie k telefónu.';
     case 'audio-capture':

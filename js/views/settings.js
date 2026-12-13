@@ -204,7 +204,7 @@ export function mountSettings(root, ctx, sub = '') {
 
       <section class="card" data-section="about">
         <h2 class="card-title">O aplikácii</h2>
-        <p class="about">RemApp <b>v${escapeHtml(self.APP_VERSION)}</b> · nákupné zoznamy z rodiny Flow</p>
+        <p class="about">Zoznamy <b>v${escapeHtml(self.APP_VERSION)}</b> · zdieľané zoznamy z rodiny Flow</p>
         <div class="changelog">
           ${CHANGELOG.map(v => `
             <div class="cl-version">
@@ -347,9 +347,9 @@ export function mountSettings(root, ctx, sub = '') {
 
   const DEVICE_INFO = {
     unconfigured: ['info', 'Upozornenia ešte nie sú nastavené. Postup je v README (krok 7).'],
-    'needs-install': ['info', 'Na iPhone chodia upozornenia iba do appky na ploche: v Safari ťukni na Zdieľať → Pridať na plochu, otvor RemApp z plochy a zapni ich tu.'],
+    'needs-install': ['info', 'Na iPhone chodia upozornenia iba do appky na ploche: v Safari ťukni na Zdieľať → Pridať na plochu, otvor appku z plochy a zapni ich tu.'],
     unsupported: ['alert', 'Tento prehliadač push upozornenia nepodporuje. Skús Chrome alebo appku pridanú na plochu.'],
-    denied: ['alert', 'Upozornenia sú pre RemApp zablokované. Povoľ ich v nastaveniach stránky (ikonka vedľa adresy) alebo v nastaveniach telefónu a vráť sa sem.']
+    denied: ['alert', 'Upozornenia sú pre túto appku zablokované. Povoľ ich v nastaveniach stránky (ikonka vedľa adresy) alebo v nastaveniach telefónu a vráť sa sem.']
   };
 
   function toggleRow(key, label, help, checked, extra = '') {
@@ -530,7 +530,7 @@ export function mountSettings(root, ctx, sub = '') {
     $('#hidden-card').innerHTML = `
       <h2 class="card-title">Skryté zoznamy</h2>
       <p class="card-help">Zoznam skryješ v jeho nastaveniach (⋮ → Skryť zoznam). V prehľade sa nezobrazí a jeho položky sa neukážu v návrhoch.
-        Otvoríš ho <b>podržaním loga RemApp</b> na úvodnej obrazovke a PIN-om${bioOk ? ' alebo odtlačkom prsta' : ''}. Po zatvorení appky sa znova zamknú.</p>
+        Otvoríš ho <b>podržaním loga appky</b> na úvodnej obrazovke a PIN-om${bioOk ? ' alebo odtlačkom prsta' : ''}. Po zatvorení appky sa znova zamknú.</p>
       ${has ? `
         <div class="btn-row">
           <button type="button" class="btn btn-ghost" data-act="pin-change">${icon('lock')}<span>Zmeniť PIN</span></button>
@@ -645,7 +645,7 @@ export function mountSettings(root, ctx, sub = '') {
           ${KEEPS.map(k => `<button type="button" class="chip chip-sm ${st.keep === k ? 'is-on' : ''}" role="radio" aria-checked="${st.keep === k}" data-keep="${k}" ${bkBusy ? 'disabled' : ''}>${k}</button>`).join('')}
         </div>
       </div>
-      <p class="card-help">${st.freq === 'off' ? 'Automatické zálohy sú vypnuté.' : `Zálohuje sa ${st.freq === 'daily' ? 'každý deň' : 'raz týždenne'} o 3:00 do tvojho Google Drive (priečinok „RemApp zálohy“). Staršie automatické sa zmažú samy, ručné ostávajú.`}
+      <p class="card-help">${st.freq === 'off' ? 'Automatické zálohy sú vypnuté.' : `Zálohuje sa ${st.freq === 'daily' ? 'každý deň' : 'raz týždenne'} o 3:00 do tvojho Google Drive (priečinok „Zoznamy zálohy“). Staršie automatické sa zmažú samy, ručné ostávajú.`}
         Záloha obsahuje celú appku, teda zoznamy oboch.</p>
       <button type="button" class="btn btn-primary btn-block" data-bk="now" ${bkBusy ? 'disabled' : ''}>${icon(bkBusy === 'now' ? 'refresh' : 'download')}<span>${bkBusy === 'now' ? 'Zálohujem…' : 'Zálohovať teraz'}</span></button>
       <h3 class="sub-title">Zálohy v Google Drive${list.length ? ` <span class="group-count">${list.length}</span>` : ''}</h3>
@@ -727,25 +727,25 @@ export function mountSettings(root, ctx, sub = '') {
   function backupData() {
     const lists = store.sortedLists();
     return {
-      app: 'RemApp', version: self.APP_VERSION, exportedAt: new Date().toISOString(), account: ctx.session.email,
+      app: 'Zoznamy', version: self.APP_VERSION, exportedAt: new Date().toISOString(), account: ctx.session.email,
       lists: lists.map(l => ({ ...l, items: store.itemsOf(l.id) })),
       history: [...store.state.history.values()].filter(h => !h.deleted),
       prefs: [...store.state.prefs.values()]
     };
   }
   $('[data-act=backup-json]').addEventListener('click', () => {
-    download(`RemApp-zaloha-${stamp()}.json`, JSON.stringify(backupData(), null, 2), 'application/json');
+    download(`Zoznamy-zaloha-${stamp()}.json`, JSON.stringify(backupData(), null, 2), 'application/json');
     toast('Záloha sa stiahla.', { type: 'success' });
   });
   $('[data-act=backup-txt]').addEventListener('click', () => {
-    const lines = [`RemApp – zoznamy (${new Date().toLocaleString('sk-SK')})`, ''];
+    const lines = [`Zoznamy (${new Date().toLocaleString('sk-SK')})`, ''];
     for (const l of backupData().lists) {
       lines.push(`${l.name}${l.shared ? ' (zdieľaný)' : ''}`);
       for (const it of l.items) lines.push(`  [${it.checked ? 'x' : ' '}] ${it.name}${it.qty ? ` – ${it.qty}` : ''}${it.note ? ` (${it.note})` : ''}`);
       if (!l.items.length) lines.push('  (prázdny)');
       lines.push('');
     }
-    download(`RemApp-zoznamy-${stamp()}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
+    download(`Zoznamy-${stamp()}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
     toast('Zoznamy sa stiahli ako text.', { type: 'success' });
   });
 
