@@ -1,6 +1,13 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.15.2',
+    date: '2026-12-13',
+    changes: [
+      'Logo v nových farbách: svietiace azúrové pozadie a tmavý zoznam. Na ploche ho uvidíš po odstránení a opätovnom pridaní appky.'
+    ]
+  },
+  {
     version: '1.15.1',
     date: '2026-12-13',
     changes: [
