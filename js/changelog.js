@@ -1,11 +1,17 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.15.1',
+    date: '2026-12-13',
+    changes: [
+      'Nové logo: neónový zoznam s dvoma odškrtnutými riadkami. Na ploche ho uvidíš po odstránení a opätovnom pridaní appky.'
+    ]
+  },
+  {
     version: '1.15.0',
     date: '2026-12-13',
     changes: [
       'Appka sa volá Zoznamy – už nie je len na nákup, ale aj na darčeky, výlety, filmy a balenie.',
-      'Nové logo: neónové „Z“ v štýle pôvodného loga.',
       'Priečinok so zálohami v Google Drive sa premenuje na „Zoznamy zálohy“, staré zálohy v ňom ostanú.',
       'Nový názov a ikonu na ploche uvidíš, keď appku z plochy odstrániš a znova pridáš.'
     ]

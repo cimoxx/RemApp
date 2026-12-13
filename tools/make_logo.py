@@ -1,4 +1,4 @@
-# Vygeneruje logo appky Zoznamy (neónové „Z“ s bodkou na tmavom pozadí):
+# Vygeneruje logo appky Zoznamy (neónový zoznam: dva odškrtnuté riadky a jeden čakajúci, tmavé pozadie):
 #   python3 tools/make_logo.py icons      (vyžaduje Pillow)
 # Prepíše icon-192/512, icon-maskable-512 a apple-touch-icon. Ikonu do stavového riadku
 # a skratky kreslí tools/make_icons.py.
@@ -36,26 +36,29 @@ def draw(size, maskable=False, rounded=True):
     k = 0.70 if maskable else 1.0          # maskable: piktogram v bezpečnej zóne
     off = 256 * (1 - k)
     P = lambda x, y: ((off + x * k) * S, (off + y * k) * S)
-    z = [P(168, 140), P(344, 140), P(168, 372), P(350, 372)]
-    dot = P(392, 128)
-    w = int(34 * k * S)
-    rd = 15 * k * S
+    w = int(30 * k * S)
 
-    def shape(width, fill, dot_r):
+    def shape(width, fill, _r=None):
         layer = Image.new('RGBA', (W, W), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
-        stroke(d, z, width, fill)
-        d.ellipse([dot[0] - dot_r, dot[1] - dot_r, dot[0] + dot_r, dot[1] + dot_r], fill=fill)
+        for i, y in enumerate((165, 256, 347)):
+            if i < 2:
+                stroke(d, [P(128, y), P(150, y + 20), P(186, y - 20)], int(width * 0.8), fill)
+            else:
+                cx, cy = P(157, y)
+                r = width * 0.55
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=fill)
+            stroke(d, [P(232, y), P(350 if i == 1 else 392, y)], int(width), fill)
         return layer
 
     img = bg
     # žiara: široká rozmazaná vrstva + užšia, potom ostrá čiara a svetlejší stred
-    for width, alpha, blur in ((w * 2.4, 110, 28), (w * 1.4, 160, 10)):
-        glow = shape(int(width), NEON + (alpha,), rd * 1.6).filter(ImageFilter.GaussianBlur(blur * S * k))
+    for width, alpha, blur in ((w * 2.4, 110, 26), (w * 1.4, 160, 10)):
+        glow = shape(int(width), NEON + (alpha,)).filter(ImageFilter.GaussianBlur(blur * S * k))
         img = Image.alpha_composite(img, glow)
-    img = Image.alpha_composite(img, shape(w, NEON + (255,), rd))
+    img = Image.alpha_composite(img, shape(w, NEON + (255,)))
     core = tuple(min(255, c + 70) for c in NEON)
-    img = Image.alpha_composite(img, shape(int(w * 0.5), core + (95,), rd * 0.5).filter(ImageFilter.GaussianBlur(6 * S * k)))
+    img = Image.alpha_composite(img, shape(int(w * 0.5), core + (95,)).filter(ImageFilter.GaussianBlur(6 * S * k)))
 
     mask = Image.new('L', (W, W), 0)
     md = ImageDraw.Draw(mask)
