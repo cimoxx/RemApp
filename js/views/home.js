@@ -71,7 +71,7 @@ export function mountHome(root, ctx) {
         <span class="brand-logo app-logo" aria-hidden="true">${logoSvg()}</span>
         <div class="brand-text">
           <h1 class="brand-name">Zoznamy</h1>
-          <div class="brand-sub">Pre nás dvoch</div>
+          <div class="brand-sub">Všetko na jednom mieste</div>
         </div>
       </div>
       <div class="topbar-actions">

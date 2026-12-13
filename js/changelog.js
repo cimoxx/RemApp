@@ -1,6 +1,13 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.17.1',
+    date: '2026-12-13',
+    changes: [
+      'Nový slogan pod názvom: „Všetko na jednom mieste“. Na úzkych telefónoch sa zalomí do dvoch riadkov, aby sa neorezal.'
+    ]
+  },
+  {
     version: '1.17.0',
     date: '2026-12-13',
     changes: [
