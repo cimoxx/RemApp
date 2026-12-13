@@ -11,6 +11,7 @@ import * as hidden from '../hidden.js';
 import { call } from '../api.js';
 import { getToken } from '../auth.js';
 import { WAKE_MODES, wakeSupported, getWakeMode, setWakeMode, isWakeActive, onWakeChange } from '../wake.js';
+import { resetTip, setUi } from '../ui-prefs.js';
 import { MODES, PAUSES, getVoiceMode, setVoiceMode, getVoicePause, setVoicePause, voiceSupported } from '../voice.js';
 
 const STATUS_TEXT = {
@@ -116,7 +117,7 @@ export function mountSettings(root, ctx, sub = '') {
       <section class="card" id="voice-card" data-section="voice">
         <h2 class="card-title">Hlasové zadávanie</h2>
         ${voiceSupported() ? `
-          <p class="card-help">Ťukni na mikrofón a diktuj položky s krátkou pauzou medzi nimi: „chlieb … šunka … syr … paradajky“. Funguje aj „mlieko, dva rožky a chlieb“. Diktovanie ukončíš slovom „ukončiť“, „koniec“, „hotovo“ či vetou „to bude všetko“ alebo „viac už nemám“ – alebo krížikom v lište „Počúvam…“. Potrebuje internet. Nastavenia platia pre toto zariadenie.</p>
+          <p class="card-help">Ťukni na mikrofón a diktuj položky s krátkou pauzou medzi nimi: „chlieb … šunka … syr … paradajky“. Funguje aj „mlieko, dva rožky a chlieb“. Diktovanie ukončíš slovom „ukončiť“, „koniec“, „hotovo“ či vetou „to bude všetko“ alebo „viac už nemám“ – alebo krížikom v lište „Počúvam…“. Potrebuje internet. Nastavenia sa ukladajú k tvojmu účtu, takže platia aj na ďalších zariadeniach.</p>
           <div class="voice-mode" role="radiogroup" aria-label="Režim hlasového zadávania">
             ${Object.entries({
               review: 'Ukáže rozpoznané položky, opravíš ich a potvrdíš.',
@@ -144,7 +145,7 @@ export function mountSettings(root, ctx, sub = '') {
       <section class="card" id="wake-card" data-section="wake">
         <h2 class="card-title">Nechať obrazovku zapnutú</h2>
         ${wakeSupported() ? `
-          <p class="card-help">Telefón sa počas nákupu nebude zamykať. Po 30 minútach bez dotyku obrazovka zhasne ako zvyčajne, aby sa batéria nevybila. Nastavenie platí pre toto zariadenie.</p>
+          <p class="card-help">Telefón sa počas nákupu nebude zamykať. Po 30 minútach bez dotyku obrazovka zhasne ako zvyčajne, aby sa batéria nevybila. Nastavenie sa ukladá k tvojmu účtu.</p>
           <div class="voice-mode" role="radiogroup" aria-label="Nechať obrazovku zapnutú">
             ${Object.entries(WAKE_MODES).map(([k, [label, help]]) => `
               <label class="cat-opt">
@@ -165,6 +166,7 @@ export function mountSettings(root, ctx, sub = '') {
           <button type="button" class="btn btn-ghost" data-act="sync">${icon('refresh')}<span>Synchronizovať</span></button>
           <button type="button" class="btn btn-ghost" data-act="resync">Stiahnuť všetko znova</button>
         </div>
+        <p class="card-help">Tvoje nastavenia sa ukladajú k účtu, nie do telefónu: poradie kategórií aj zoznamov, skupiny, archív, skryté zoznamy s PIN-om, upozornenia, hlasové zadávanie, obrazovka aj tipy. Po preinštalovaní appky alebo na novom zariadení sa po prihlásení dotiahnu samé. V zariadení ostáva iba odomykanie odtlačkom prsta – ten patrí ku konkrétnemu telefónu.</p>
       </section>
 
       <section class="card" data-section="categories">
@@ -264,7 +266,7 @@ export function mountSettings(root, ctx, sub = '') {
   });
 
   $('[data-act=tip-reset]').addEventListener('click', () => {
-    try { localStorage.removeItem('remapp_tip_gestures'); } catch (_) { /* nevadí */ }
+    resetTip('gestures');
     toast('Tip sa ukáže pri ďalšom otvorení zoznamu.', { type: 'success' });
   });
 
@@ -418,9 +420,11 @@ export function mountSettings(root, ctx, sub = '') {
       try {
         if (t.checked) {
           await push.enable(email);
+          setUi({ pushWanted: true });
           toast('Upozornenia sú zapnuté.', { type: 'success' });
         } else {
           await push.disable();
+          setUi({ pushWanted: false });
           toast('Upozornenia na tomto zariadení sú vypnuté.');
         }
       } catch (err) {

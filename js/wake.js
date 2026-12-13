@@ -1,8 +1,10 @@
 // Nechať obrazovku zapnutú (Screen Wake Lock API) – napr. počas nákupu v obchode.
-// Nastavenie je uložené v tomto zariadení. Zámok drží iba kým je appka viditeľná
+// Nastavenie je uložené k účtu (Prefs „ui“), dotiahne sa aj na iné zariadenie. Zámok drží iba kým je appka viditeľná
 // a po IDLE_MS bez dotyku sa uvoľní, aby sa zabudnutý telefón zbytočne nevybíjal.
 
-const KEY = 'remapp_keep_awake';
+import { getUi, setUi } from './ui-prefs.js';
+import { subscribe } from './store.js';
+
 const IDLE_MS = 30 * 60 * 1000;
 
 export const WAKE_MODES = {
@@ -22,19 +24,13 @@ let idleTimer = null;
 const listeners = new Set();
 
 export function getWakeMode() {
-  try {
-    const m = localStorage.getItem(KEY);
-    return m in WAKE_MODES ? m : 'off';
-  } catch (_) {
-    return 'off';
-  }
+  const m = getUi('wake', 'off');
+  return m in WAKE_MODES ? m : 'off';
 }
 
 export function setWakeMode(m) {
   mode = m in WAKE_MODES ? m : 'off';
-  try {
-    localStorage.setItem(KEY, mode);
-  } catch (_) { /* súkromný režim – platí do zatvorenia */ }
+  setUi({ wake: mode });
   apply();
 }
 
@@ -54,7 +50,16 @@ export function setOnList(v) {
 const wanted = () => wakeSupported() && !idle && document.visibilityState === 'visible'
   && (mode === 'always' || (mode === 'list' && onList));
 
-async function apply() {
+// Prehliadač zámok odmietol alebo ho hneď pustil – neskúšať dookola, až po ďalšej udalosti.
+let refused = false;
+let retries = 0;
+const MAX_RETRIES = 2;
+
+async function apply(ev) {
+  if (ev !== 'retry') {
+    refused = false;
+    retries = 0;
+  }
   if (busy) return;
   busy = true;
   try {
@@ -71,10 +76,15 @@ async function apply() {
     }
   } catch (_) {
     sentinel = null; // napr. úsporný režim batérie zámok nepovolí
+    refused = true;
   } finally {
     busy = false;
     notify();
-    if (wanted() !== !!sentinel && document.visibilityState === 'visible') setTimeout(apply, 0);
+    // zmena počas čakania (napr. prepnutie režimu) – dobehnúť ju, ale nie po odmietnutí
+    if (!refused && retries < MAX_RETRIES && wanted() !== !!sentinel && document.visibilityState === 'visible') {
+      retries++;
+      setTimeout(() => apply('retry'), 0);
+    }
   }
 }
 
@@ -93,6 +103,14 @@ function activity() {
 export function initWakeLock() {
   mode = getWakeMode();
   if (!wakeSupported()) return;
+  // Nastavenie mohlo prísť zo servera (iné zariadenie, prvé prihlásenie).
+  subscribe(() => {
+    const m = getWakeMode();
+    if (m !== mode) {
+      mode = m;
+      apply();
+    }
+  });
   // Prehliadač zámok sám uvoľní pri prepnutí appky do pozadia – po návrate ho obnovíme.
   document.addEventListener('visibilitychange', apply);
   for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, activity, { passive: true, capture: true });

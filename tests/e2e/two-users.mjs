@@ -536,8 +536,9 @@ try {
     await a.page.waitForSelector('.group[aria-label="Zuzka"] .item-row:has-text("Kniha")');
     // nový zoznam rovnakého typu ponúkne „Ako minule“
     await a.page.goto(BASE + '#/');
+    await a.page.waitForSelector('.overlay', { state: 'detached' }); // dozatváraný sheet nastavení (tiež má pole „name“)
     await a.page.click('[data-act=new]');
-    await a.page.fill('.sheet input[name=name]', 'Grécko');
+    await a.page.fill('.sheet:has-text("Nový zoznam") input[name=name]', 'Grécko');
     await a.page.click('.sheet .kind-opt:has-text("Balenie")');
     await a.page.waitForSelector('.sheet .packing-fields:not([hidden])');
     await a.page.click('.sheet .trip-grid .kind-opt:has-text("More")');
@@ -784,10 +785,58 @@ try {
     step('Skryté zoznamy: PIN, zmiznutie z prehľadu, návrhy, priamy odkaz, podržanie loga');
   }
 
+  // ---------------------------------------------------------------- nastavenia k účtu
+  {
+    await openSettings(a.page, 'voice');
+    await a.page.check('[name=voice-mode][value=direct]', { force: true });
+    await a.page.check('[name=voice-pause][value=long]', { force: true });
+    const hasWake = await a.page.evaluate(() => 'wakeLock' in navigator);
+    if (hasWake) {
+      await openSettings(a.page, 'wake');
+      await a.page.check('[name=wake-mode][value=list]', { force: true });
+    }
+    // tip gest: A ho zavrie „Rozumiem“
+    await a.page.evaluate(() => { location.hash = '#/'; });
+    await a.page.click('.list-card:has-text("Lidl") [data-act=open]');
+    await a.page.click('.tip-card [data-act=tip-ok]');
+    await a.page.waitForSelector('.tip-card', { state: 'detached' });
+    await synced(a.page);
+    // B má svoje nastavenia, nie A
+    await openSettings(b.page, 'voice');
+    await synced(b.page);
+    assert.ok(await b.page.isChecked('[name=voice-pause][value=medium]'), 'B má predvolenú pauzu');
+    await b.ctx.close(); // tretí prehliadač by sa do pamäte nezmestil
+    await a.ctx.close();
+    // „nové zariadenie“: čistý prehliadač, prázdny localStorage aj IndexedDB
+    const a2 = await user(A);
+    await synced(a2.page);
+    const ls = await a2.page.evaluate(() => Object.keys(localStorage).filter(k => /voice|keep_awake|tip_/.test(k)));
+    assert.deepEqual(ls, [], 'nové zariadenie nemá nič lokálne');
+    await openSettings(a2.page, 'voice');
+    assert.ok(await a2.page.isChecked('[name=voice-mode][value=direct]'), 'režim hlasu z účtu');
+    assert.ok(await a2.page.isChecked('[name=voice-pause][value=long]'), 'pauza z účtu');
+    if (hasWake) {
+      await openSettings(a2.page, 'wake');
+      assert.ok(await a2.page.isChecked('[name=wake-mode][value=list]'), 'obrazovka z účtu');
+    }
+    // videný tip gest sa neukáže znova
+    await a2.page.evaluate(() => { location.hash = '#/'; });
+    await a2.page.click('.list-card:has-text("Lidl") [data-act=open]');
+    await a2.page.waitForSelector('.item-row');
+    await sleep(300);
+    assert.ok(!(await a2.page.$('.tip-card:has-text("Potiahni položku")')), 'tip už bol videný na inom zariadení');
+    await shot(a2.page, '24-settings-new-device');
+    await a2.ctx.close();
+    step(`Nastavenia k účtu: hlas, pauza${hasWake ? ', obrazovka' : ''} a tipy sa dotiahli na nové zariadenie, partnerovi nie`);
+  }
+
   assert.deepEqual(errors, []);
   console.log(`\nVšetko OK. Screenshoty: ${SHOTS}`);
 } catch (err) {
   console.error('\n✗', err.message);
+  // screenshot každého otvoreného prehliadača pri chybe
+  let n = 0;
+  for (const c of browser.contexts()) for (const pg of c.pages()) await pg.screenshot({ path: path.join(SHOTS, `fail-${n++}.png`) }).catch(() => {});
   if (errors.length) console.error('Chyby v konzole:', errors);
   process.exitCode = 1;
 } finally {

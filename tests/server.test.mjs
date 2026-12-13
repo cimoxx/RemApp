@@ -274,3 +274,24 @@ test('preferencie sú súkromné pre každého používateľa', () => {
   assert.equal(sync(tb, 0).prefs.length, 0);
   assert.deepEqual(sync(ta, 0).prefs.map(p => p.key), ['categoryOrder']);
 });
+
+test('osobné nastavenia ui.* sa ukladajú k účtu, každé zvlášť, a dotiahnu sa na nové zariadenie', () => {
+  const { ta, tb, sync } = setup();
+  sync(ta, 0, { prefs: [
+    { key: 'ui.wake', value: '"list"', updatedAt: 10 },
+    { key: 'ui.voiceMode', value: '"direct"', updatedAt: 10 },
+    { key: 'ui.tips', value: '{"gestures":1}', updatedAt: 10 },
+    { key: 'ui.', value: 'x', updatedAt: 10 },
+    { key: 'ui.bad-key', value: 'x', updatedAt: 10 },
+    { key: 'uix', value: 'x', updatedAt: 10 }
+  ] });
+  // druhé zariadenie zmení iba jedno nastavenie – ostatné ostanú
+  sync(ta, 0, { prefs: [{ key: 'ui.wake', value: '"always"', updatedAt: 20 }] });
+  // staršia zmena (offline zariadenie) neprepíše novšiu
+  sync(ta, 0, { prefs: [{ key: 'ui.wake', value: '"off"', updatedAt: 15 }] });
+  const fresh = Object.fromEntries(sync(ta, 0).prefs.map(p => [p.key, p.value]));
+  assert.deepEqual(Object.keys(fresh).sort(), ['ui.tips', 'ui.voiceMode', 'ui.wake']);
+  assert.equal(fresh['ui.wake'], '"always"');
+  assert.equal(fresh['ui.voiceMode'], '"direct"');
+  assert.equal(sync(tb, 0).prefs.length, 0);
+});

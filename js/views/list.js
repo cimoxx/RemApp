@@ -14,16 +14,17 @@ import { filterHistory } from '../hidden.js';
 // História pre návrhy: bez položiek zo zamknutých skrytých zoznamov.
 const hist = () => filterHistory(store.mergedHistory());
 import { openItemEditor } from './item-editor.js';
+import { tipSeen, markTipSeen } from '../ui-prefs.js';
 import { openVoiceReview } from './voice-review.js';
 import { autocorrect } from '../autocorrect.js';
 import { voiceSupported, listen, parseSpoken, resolveName, getVoiceMode } from '../voice.js';
 
 const LONG_PRESS_MS = 480;
-const TIP_KEY = 'remapp_tip_gestures';
-const VOICE_TIP_KEY = 'remapp_tip_voice';
+const TIP_KEY = 'gestures';
+const VOICE_TIP_KEY = 'voice';
 let nudgedThisSession = false; // ukážka gest sa prehrá najviac raz za otvorenie appky
-const seen = key => { try { return !!localStorage.getItem(key); } catch (_) { return true; } };
-const markSeen = key => { try { localStorage.setItem(key, '1'); } catch (_) { /* nevadí */ } };
+const seen = tipSeen;
+const markSeen = markTipSeen;
 const TIP_HTML = `
   <div class="tip-card" role="note">
     <p class="tip-text"><b>Potiahni položku doprava</b> = kúpené, <b>doľava</b> = zmazať. Ťuk na položku ju upraví, ťuk na krúžok ju odškrtne.</p>

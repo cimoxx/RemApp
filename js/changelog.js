@@ -1,6 +1,17 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.14.0',
+    date: '2026-12-13',
+    changes: [
+      'Všetky tvoje nastavenia sa ukladajú k účtu: aj hlasové zadávanie (režim, pauza), obrazovka počas nákupu a videné tipy, ktoré boli doteraz iba v telefóne.',
+      'Po preinštalovaní appky alebo prihlásení na inom zariadení sa nastavenia dotiahnu samé. Čo si mal nastavené doteraz, appka pri prvej synchronizácii presunie na server.',
+      'Každé nastavenie sa ukladá zvlášť, takže zmena na jednom zariadení neprepíše inú zmenu z druhého.',
+      'Upozornenia: ak ich máš zapnuté na inom zariadení, prehľad ti ponúkne zapnúť ich aj tu jedným ťuknutím. Povolenie musí telefón dať sám, preto sa to nedá úplne automaticky.',
+      'Oprava: keď telefón odmietol nechať obrazovku zapnutú (napr. úsporný režim), appka to skúšala dookola a zbytočne zaťažovala telefón.'
+    ]
+  },
+  {
     version: '1.13.0',
     date: '2026-12-12',
     changes: [

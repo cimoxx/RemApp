@@ -204,6 +204,12 @@ Nový stĺpec `Lists.extra` (JSON: `tripType` = typ dovolenky, `people` = kto id
 
 Nové kľúče Prefs `listGroups` (vlastné skupiny zoznamov) a `archived` (archivované zoznamy), limit hodnoty Prefs 20 000 znakov. Vlož nový `Code.gs` a **nasaď novú verziu** – bez toho sa skupiny a archív neuložia na server a po úplnej synchronizácii zmiznú.
 
+### 6g. Aktualizácia na backend v1.7 (všetky nastavenia k účtu)
+
+Prefs prijímajú aj kľúče `ui.<názov>` (napr. `ui.wake`, `ui.voiceMode`, `ui.voicePause`, `ui.tips`, `ui.pushWanted`) – osobné nastavenia appky, každé zvlášť. Ďalšie nastavenia tohto typu už nebudú potrebovať zmenu backendu. Vlož nový `Code.gs` a **nasaď novú verziu**.
+
+Na zariadení ostáva iba to, čo k zariadeniu naozaj patrí: prihlásenie, odomykanie odtlačkom prsta (kľúč je v telefóne) a registrácia pre push (povolenie dáva telefón – appka ho na novom zariadení ponúkne zapnúť jedným ťuknutím).
+
 ### 7. Push notifikácie (Firebase Cloud Messaging)
 
 Bez tohto kroku appka funguje normálne, len neposiela upozornenia.

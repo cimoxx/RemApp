@@ -7,8 +7,30 @@ import * as org from '../organize.js';
 import { KINDS, TRIP_TYPES, listExtra } from '../kinds.js';
 import { openListForm } from './list-form.js';
 import * as hidden from '../hidden.js';
+import * as push from '../push.js';
+import { getUi, setUi } from '../ui-prefs.js';
 
 const TAB_KEY = 'remapp_home_tab';
+const PUSH_ASK_NO = 'remapp_push_ask_no'; // „Nie, tu nie“ platí iba pre toto zariadenie
+
+/** Upozornenia máš zapnuté k účtu, ale tu ešte nie (nové zariadenie, preinštalovaná appka). */
+function pushAskHtml() {
+  try {
+    if (localStorage.getItem(PUSH_ASK_NO)) return '';
+  } catch (_) { return ''; }
+  const me = store.state.me;
+  if (!me || !getUi('pushWanted', false) || push.isEnabledHere(me)) return '';
+  const s = push.support();
+  if (s !== 'ok') return '';
+  return `
+    <div class="tip-card push-ask" role="note">
+      <p class="tip-text">${icon('bell')} <b>Upozornenia</b> máš zapnuté na inom zariadení. Zapnúť ich aj tu? Telefón sa ťa raz opýta na povolenie.</p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" data-act="push-yes">Zapnúť</button>
+        <button type="button" class="btn btn-ghost" data-act="push-no">Tu nie</button>
+      </div>
+    </div>`;
+}
 
 /** Krátky dialóg s jedným textovým poľom (názov skupiny). Vráti text alebo null. */
 function promptName(title, value = '', label = 'Názov skupiny') {
@@ -114,6 +136,22 @@ export function mountHome(root, ctx) {
     if (!btn) return;
     if (btn.dataset.tab) return setTab(btn.dataset.tab);
     if (btn.dataset.open) return ctx.navigate(`#/list/${btn.dataset.open}`);
+    if (btn.dataset.act === 'push-yes') {
+      btn.disabled = true;
+      try {
+        await push.enable(store.state.me); // priamo z ťuknutia – inak iPhone povolenie neukáže
+        setUi({ pushWanted: true });
+        toast('Upozornenia sú zapnuté aj tu.', { type: 'success' });
+      } catch (err) {
+        toast(err.message || 'Upozornenia sa nepodarilo zapnúť.', { type: 'error' });
+      }
+      return render();
+    }
+    if (btn.dataset.act === 'push-no') {
+      try { localStorage.setItem(PUSH_ASK_NO, '1'); } catch (_) { /* nevadí */ }
+      toast('Dobre. Zapneš ich v Nastavenia → Upozornenia.');
+      return render();
+    }
     const id = btn.closest('[data-id]')?.dataset.id;
     if (btn.dataset.act === 'new-group') {
       const name = await promptName('Nová skupina');
@@ -261,7 +299,7 @@ export function mountHome(root, ctx) {
       return;
     }
     const isArchive = tab === 'archive';
-    main.innerHTML = `${tabs}${groupBar}
+    main.innerHTML = `${tab === 'all' ? pushAskHtml() : ''}${tabs}${groupBar}
       ${isArchive ? '<p class="card-help archive-help">Archivované zoznamy nevidno v prehľade, notifikácie a dáta ostávajú. Vrátiš ich ikonou vpravo alebo v nastaveniach zoznamu.</p>' : ''}
       ${lists.length > 1 && !isArchive ? `<div class="section-head section-head-tight">
         <span></span>

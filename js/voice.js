@@ -1,28 +1,20 @@
 // Hlasové zadávanie: rozpoznanie reči (Web Speech API, slovenčina) a rozdelenie vety na položky.
 // Rozpoznávanie robí prehliadač (v Chrome cez servery Google), preto potrebuje internet.
 import { normalize, parseQuickInput } from './util.js';
+import { getUi, setUi } from './ui-prefs.js';
 
-const MODE_KEY = 'remapp_voice_mode';
 export const MODES = {
   review: 'Najprv skontrolovať',
   direct: 'Pridať hneď'
 };
 
-/** Režim je uložený iba v tomto zariadení. */
+/** Režim je uložený k účtu (Prefs „ui“). */
 export function getVoiceMode() {
-  try {
-    const m = localStorage.getItem(MODE_KEY);
-    return m in MODES ? m : 'review';
-  } catch (_) {
-    return 'review';
-  }
+  const m = getUi('voiceMode', 'review');
+  return m in MODES ? m : 'review';
 }
 
-export function setVoiceMode(mode) {
-  try {
-    localStorage.setItem(MODE_KEY, mode in MODES ? mode : 'review');
-  } catch (_) { /* súkromný režim – ostane predvolené */ }
-}
+export const setVoiceMode = mode => setUi({ voiceMode: mode in MODES ? mode : 'review' });
 
 const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
 export const voiceSupported = () => !!Recognition;
@@ -97,23 +89,14 @@ export function resolveName(name, merged) {
 
 /* ------------------------------------------------------------ PAUZY */
 
-const PAUSE_KEY = 'remapp_voice_pause';
 export const PAUSES = { short: ['Krátka', 600], medium: ['Stredná', 900], long: ['Dlhá', 1300] };
 
 export function getVoicePause() {
-  try {
-    const p = localStorage.getItem(PAUSE_KEY);
-    return p in PAUSES ? p : 'medium';
-  } catch (_) {
-    return 'medium';
-  }
+  const p = getUi('voicePause', 'medium');
+  return p in PAUSES ? p : 'medium';
 }
 
-export function setVoicePause(p) {
-  try {
-    localStorage.setItem(PAUSE_KEY, p in PAUSES ? p : 'medium');
-  } catch (_) { /* ostane predvolené */ }
-}
+export const setVoicePause = p => setUi({ voicePause: p in PAUSES ? p : 'medium' });
 
 const words = text => String(text || '').trim().split(/\s+/).filter(Boolean);
 

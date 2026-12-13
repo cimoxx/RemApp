@@ -7,6 +7,7 @@ import * as store from './js/store.js';
 import * as sync from './js/sync.js';
 import * as auth from './js/auth.js';
 import * as push from './js/push.js';
+import * as uiPrefs from './js/ui-prefs.js';
 import { closeAllSheets, icon, toast } from './js/ui.js';
 import { mountHome } from './js/views/home.js';
 import { mountList } from './js/views/list.js';
@@ -207,7 +208,19 @@ async function startApp(s) {
   if (!navStack.length) navStack.push(location.hash || '#/');
   route();
   sync.start({ onAuthError: err => showAuth(err.message) });
-  push.refresh(s.email).catch(() => {});
+  // Staré nastavenia uložené iba v zariadení presunúť k účtu – až keď už vieme, čo je na serveri.
+  const pushReady = push.refresh(s.email).catch(() => {});
+  let migrated = false;
+  const offMigrate = sync.onStatus(st => {
+    if (migrated || (st.state !== 'ok' && st.state !== 'pending') || !st.lastOkAt) return;
+    migrated = true;
+    queueMicrotask(() => offMigrate());
+    uiPrefs.migrateLegacy().catch(() => {});
+    // Upozornenia už bežia tu (napr. zapnuté pred v1.14) => zapamätať k účtu.
+    pushReady.then(() => {
+      if (push.isEnabledHere(s.email) && !uiPrefs.getUi('pushWanted', false)) uiPrefs.setUi({ pushWanted: true });
+    });
+  });
   let shared = null;
   try {
     shared = JSON.parse(sessionStorage.getItem('remapp_share') || 'null');
