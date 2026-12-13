@@ -1,4 +1,4 @@
-/* RemApp – vizuálny štýl prevzatý z Flow (tokeny, písma Outfit + Plus Jakarta Sans, zaoblenia 14–20 px). */
+/* Zoznamy – vizuálny štýl prevzatý z Flow (tokeny, písma Outfit + Plus Jakarta Sans, zaoblenia 14–20 px). */
 
 :root {
   --bg-main: #f8fafc;
@@ -8,10 +8,13 @@
   --text-dim: #64748b;
   --text-soft: #94a3b8;
   --border: #e2e8f0;
-  --accent: #10b981;
-  --accent-strong: #059669;
-  --accent-soft: rgba(16, 185, 129, 0.1);
-  --accent-ink: #052e1f; /* tmavý text na zelenej: 5,8 : 1 (biely mal iba 2,5 : 1) */
+  /* Azúrová podľa loga. Kontrast: text --accent-strong na bielej 5,7 : 1, tmavý text na --accent 6,4 : 1
+     (biely by mal iba 2,7 : 1). Zelená ostáva iba ako stavová farba „úspech“ (toast). */
+  --accent: #14aadc;
+  --accent-strong: #0a6e93;
+  --accent-soft: rgba(20, 170, 220, 0.1);
+  --accent-ink: #031e2d;
+  --accent-rgb: 20, 170, 220;
   --warn-text: #b45309;
   --gold: #f59e0b;
   --gold-soft: rgba(245, 158, 11, 0.12);
@@ -38,10 +41,11 @@
     --text-dim: #94a3b8;
     --text-soft: #64748b;
     --border: #242f48;
-    --accent: #34d399;
-    --accent-strong: #10b981;
-    --accent-soft: rgba(52, 211, 153, 0.12);
-    --accent-ink: #052e1f;
+    --accent: #38cdf5;
+    --accent-strong: #22c4f0;
+    --accent-soft: rgba(56, 205, 245, 0.12);
+    --accent-ink: #031e2d;
+    --accent-rgb: 56, 205, 245;
     --warn-text: #fbbf24;
     --danger: #fb7185;
     --danger-soft: rgba(251, 113, 133, 0.12);
@@ -127,11 +131,11 @@ html.locked .app { visibility: hidden; }
   display: grid;
   place-items: center;
   color: var(--accent);
-  background: linear-gradient(180deg, rgba(16, 185, 129, 0.14) 0%, rgba(16, 185, 129, 0.05) 100%);
-  border: 1px solid rgba(16, 185, 129, 0.18);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.14) 0%, rgba(var(--accent-rgb), 0.05) 100%);
+  border: 1px solid rgba(var(--accent-rgb), 0.18);
 }
 .brand-icon .icon { width: 22px; height: 22px; }
-.brand-logo { width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0; box-shadow: 0 0 14px rgba(64, 210, 255, 0.3); }
+.brand-logo { width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0; box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.3); }
 .brand { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .brand-name { font-size: 22px; font-weight: 800; line-height: 1; }
 .brand-sub { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; }
@@ -175,7 +179,7 @@ html.locked .app { visibility: hidden; }
   font: inherit;
   font-size: 15.5px;
   font-weight: 800;
-  box-shadow: 0 6px 18px rgba(5, 150, 105, 0.35), 0 2px 6px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.35), 0 2px 6px rgba(15, 23, 42, 0.12);
   cursor: pointer;
   transition: padding 0.22s ease, transform 0.12s ease, box-shadow 0.2s ease;
 }
@@ -226,7 +230,7 @@ html.locked .app { visibility: hidden; }
 .btn:active { transform: scale(0.98); }
 .btn-sm { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: var(--radius-sm); }
 .btn-block { width: 100%; }
-.btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 18px rgba(16, 185, 129, 0.25); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.25); }
 .btn-ghost { background: var(--bg-main); border-color: var(--border); color: var(--text-main); }
 .btn-danger { background: var(--danger); color: #fff; }
 .btn-danger-ghost { background: var(--danger-soft); color: var(--danger); }
@@ -608,7 +612,7 @@ html.locked .app { visibility: hidden; }
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.3);
+  box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3);
 }
 .add-btn .icon { width: 24px; height: 24px; stroke-width: 2.5; }
 .add-btn:active { transform: scale(0.94); }
