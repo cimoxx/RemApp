@@ -1,6 +1,14 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.14.1',
+    date: '2026-12-13',
+    changes: [
+      'Oprava: skryté zoznamy, PIN a ďalšie nastavenia, ktoré si nastavil ešte so starším serverom, sa neuložili k účtu (server ich vtedy potichu zahodil) a na inom zariadení chýbali. Appka ich teraz pri spustení sama znova pošle.',
+      'V Nastavenia → Synchronizácia vidno verziu servera. Ak je starý, appka upozorní, že treba nasadiť nový Code.gs.'
+    ]
+  },
+  {
     version: '1.14.0',
     date: '2026-12-13',
     changes: [

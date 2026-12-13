@@ -216,6 +216,7 @@ async function startApp(s) {
     migrated = true;
     queueMicrotask(() => offMigrate());
     uiPrefs.migrateLegacy().catch(() => {});
+    hidden.healFromLocal().catch(() => {});
     // Upozornenia už bežia tu (napr. zapnuté pred v1.14) => zapamätať k účtu.
     pushReady.then(() => {
       if (push.isEnabledHere(s.email) && !uiPrefs.getUi('pushWanted', false)) uiPrefs.setUi({ pushWanted: true });

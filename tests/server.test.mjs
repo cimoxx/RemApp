@@ -295,3 +295,16 @@ test('osobné nastavenia ui.* sa ukladajú k účtu, každé zvlášť, a dotiah
   assert.equal(fresh['ui.voiceMode'], '"direct"');
   assert.equal(sync(tb, 0).prefs.length, 0);
 });
+
+test('sync vráti verziu backendu a kľúče nastavení, ktoré server má (na opravu zahodených)', () => {
+  const { ta, tb, sync } = setup();
+  sync(ta, 0, { prefs: [{ key: 'hiddenLists', value: '["x"]', updatedAt: 10 }, { key: 'ui.wake', value: '"list"', updatedAt: 12 }] });
+  const r = sync(ta, 0);
+  assert.match(r.backend, /^\d+\.\d+\.\d+$/);
+  // rýchla cesta (nič nové) vráti verziu, kľúče iba na požiadanie
+  const fast = sync(ta, r.serverTime + 1);
+  assert.equal(fast.backend, r.backend);
+  assert.equal(fast.prefKeys, undefined);
+  assert.deepEqual(r.prefKeys, { hiddenLists: 10, 'ui.wake': 12 });
+  assert.deepEqual(sync(tb, 0).prefKeys, {});
+});

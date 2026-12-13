@@ -476,13 +476,20 @@ export function mountSettings(root, ctx, sub = '') {
   const onFocusBack = () => document.visibilityState === 'visible' && renderNotify();
   document.addEventListener('visibilitychange', onFocusBack);
 
+  const NEED_BACKEND = [1, 8, 0];
+  const backendOld = v => {
+    const p = String(v || '0').split('.').map(Number);
+    for (let i = 0; i < 3; i++) if ((p[i] || 0) !== NEED_BACKEND[i]) return (p[i] || 0) < NEED_BACKEND[i];
+    return false;
+  };
   function renderSync(s = sync.getStatus()) {
     const el = $('#sync-info');
     if (!el) return;
     el.innerHTML = `
       <div class="sync-line" data-state="${s.state}"><span class="dot"></span>${escapeHtml(STATUS_TEXT[s.state] || '')}</div>
       ${s.message ? `<div class="sync-msg">${escapeHtml(s.message)}</div>` : ''}
-      <div class="sync-meta">Posledná úspešná synchronizácia: ${escapeHtml(relativeTime(s.lastOkAt))}${s.pending ? ` · neodoslané: ${s.pending}` : ''}</div>`;
+      <div class="sync-meta">Posledná úspešná synchronizácia: ${escapeHtml(relativeTime(s.lastOkAt))}${s.pending ? ` · neodoslané: ${s.pending}` : ''}${s.backend ? ` · server v${escapeHtml(s.backend)}` : ''}</div>
+      ${s.lastOkAt && backendOld(s.backend) ? `<div class="sync-warn">${icon('alert')} Na serveri beží starší backend${s.backend ? ` (v${escapeHtml(s.backend)})` : ''}. Niektoré nastavenia sa neuložia k účtu. Vlož nový <b>Code.gs</b> a nasaď novú verziu (README, krok 6).</div>` : ''}`;
   }
 
   function renderOrder() {

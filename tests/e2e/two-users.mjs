@@ -801,6 +801,22 @@ try {
     await a.page.click('.tip-card [data-act=tip-ok]');
     await a.page.waitForSelector('.tip-card', { state: 'detached' });
     await synced(a.page);
+    // Nastavenie, ktoré kedysi starší backend zahodil: je iba v lokálnej databáze, nie na serveri ani v outboxe.
+    await a.page.evaluate(() => new Promise(res => {
+      const req = indexedDB.open('remapp');
+      req.onsuccess = () => {
+        const tx = req.result.transaction('prefs', 'readwrite');
+        tx.objectStore('prefs').put({ key: 'ui.lostSetting', value: '"zachránené"', updatedAt: Date.now() });
+        tx.oncomplete = res;
+      };
+    }));
+    await a.page.reload();
+    await a.page.waitForSelector('.brand-name, .topbar');
+    await a.page.waitForFunction(() => document.querySelector('.sync-pill')?.dataset.state === 'ok', null, { timeout: 15000 });
+    await synced(a.page);
+    await openSettings(a.page, 'sync');
+    assert.ok(/server v\d/.test(await a.page.textContent('#sync-info')), 'verzia servera v nastaveniach');
+    assert.equal(await a.page.$('.sync-warn'), null, 'aktuálny backend – bez varovania');
     // B má svoje nastavenia, nie A
     await openSettings(b.page, 'voice');
     await synced(b.page);
@@ -812,6 +828,7 @@ try {
     await synced(a2.page);
     const ls = await a2.page.evaluate(() => Object.keys(localStorage).filter(k => /voice|keep_awake|tip_/.test(k)));
     assert.deepEqual(ls, [], 'nové zariadenie nemá nič lokálne');
+    assert.equal(await a2.page.evaluate(async () => (await import('./js/store.js')).getPref('ui.lostSetting')), 'zachránené', 'zahodené nastavenie sa doplnilo na server');
     await openSettings(a2.page, 'voice');
     assert.ok(await a2.page.isChecked('[name=voice-mode][value=direct]'), 'režim hlasu z účtu');
     assert.ok(await a2.page.isChecked('[name=voice-pause][value=long]'), 'pauza z účtu');
@@ -827,7 +844,7 @@ try {
     assert.ok(!(await a2.page.$('.tip-card:has-text("Potiahni položku")')), 'tip už bol videný na inom zariadení');
     await shot(a2.page, '24-settings-new-device');
     await a2.ctx.close();
-    step(`Nastavenia k účtu: hlas, pauza${hasWake ? ', obrazovka' : ''} a tipy sa dotiahli na nové zariadenie, partnerovi nie`);
+    step(`Nastavenia k účtu: hlas, pauza${hasWake ? ', obrazovka' : ''}, tipy aj kedysi zahodené nastavenie sa dotiahli na nové zariadenie, partnerovi nie`);
   }
 
   assert.deepEqual(errors, []);

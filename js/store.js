@@ -96,6 +96,25 @@ export function getPref(key, fallback = null) {
   }
 }
 
+/**
+ * Nastavenia, ktoré máme lokálne, ale server ich nemá (alebo má staršie) a nečakajú v outboxe,
+ * pošle znova. Tak sa doplnia veci, ktoré kedysi starší backend potichu zahodil.
+ * Vráti zoznam opravených kľúčov.
+ */
+export async function repairPrefs(serverKeys) {
+  if (!serverKeys || typeof serverKeys !== 'object') return [];
+  const pending = new Set((await db.getAll('outbox')).filter(e => e.kind === 'prefs').map(e => e.row.key));
+  const fixed = [];
+  for (const [key, r] of state.prefs) {
+    if (pending.has(key)) continue;
+    const srv = serverKeys[key];
+    if (srv != null && Number(srv) >= Number(r.updatedAt || 0)) continue;
+    await commit('prefs', { key, value: r.value, updatedAt: Math.max(now(), Number(srv || 0) + 1) });
+    fixed.push(key);
+  }
+  return fixed;
+}
+
 export const setPref = (key, value) => commit('prefs', { key, value: JSON.stringify(value), updatedAt: now() });
 
 export const categoryOrder = () => normalizeOrder(getPref('categoryOrder'));

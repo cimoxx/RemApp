@@ -17,6 +17,7 @@ let again = false;
 let pollTimer = null;
 let running = false;
 let onAuthError = () => {};
+let repaired = false;
 
 export const getStatus = () => ({ ...status });
 export function onStatus(fn) {
@@ -70,7 +71,8 @@ async function run() {
   const since = await db.getMeta('lastSyncAt', 0);
 
   try {
-    const resp = await call('sync', { since, changes }, token);
+    // Pri prvej synchronizácii po spustení si vypýtať zoznam nastavení na serveri (oprava zahodených).
+    const resp = await call('sync', repaired ? { since, changes } : { since, changes, prefKeys: true }, token);
     setServerTime(resp.now);
 
     // Odstrániť z outboxu to, čo sa odoslalo a medzitým sa lokálne nezmenilo.
@@ -82,6 +84,15 @@ async function run() {
     await db.batch(sentOps);
     await store.applyServer(resp);
     await db.setMeta('lastSyncAt', resp.serverTime);
+    status.backend = resp.backend || '';
+    if (resp.prefKeys && !repaired) {
+      repaired = true; // raz za spustenie appky stačí
+      const fixed = await store.repairPrefs(resp.prefKeys);
+      if (fixed.length) {
+        console.info('Znova odoslané nastavenia:', fixed.join(', '));
+        again = true;
+      }
+    }
 
     const left = await refreshPending();
     setStatus({ state: left ? 'pending' : 'ok', message: '', lastOkAt: Date.now() });

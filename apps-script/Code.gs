@@ -21,7 +21,7 @@
  * prístup okamžite. UrlFetch (tokeninfo) sa volá iba pri prihlásení.
  */
 
-const BACKEND_VERSION = '1.7.0';
+const BACKEND_VERSION = '1.8.0';
 // Zvýš pri pridaní stĺpca do SCHEMA: ensureSchema_() potom raz doplní hlavičky v existujúcich hárkoch.
 const SCHEMA_VERSION = '4';
 const SESSION_DAYS = 30;
@@ -423,8 +423,8 @@ function sync_(email, req) {
 
   // Rýchla cesta bez čítania tabuliek: od `since` sa nič nezapísalo.
   // Kurzor vrátime nezmenený, takže prípadný súbežný zápis sa nestratí.
-  if (!hasChanges && !full && ts_(props.LAST_WRITE_AT) < since) {
-    return { ok: true, serverTime: since, now: Date.now(), full: false, lists: [], items: [], history: [], prefs: [], revoked: [], rejected: [] };
+  if (!hasChanges && !full && !req.prefKeys && ts_(props.LAST_WRITE_AT) < since) {
+    return { ok: true, backend: BACKEND_VERSION, serverTime: since, now: Date.now(), full: false, lists: [], items: [], history: [], prefs: [], revoked: [], rejected: [] };
   }
 
   const lock = LockService.getScriptLock();
@@ -457,6 +457,13 @@ function sync_(email, req) {
     delta.now = now;
     delta.full = full;
     delta.rejected = ctx.rejected;
+    delta.backend = BACKEND_VERSION;
+    // Ktoré nastavenia server pre používateľa má (kľúč → updatedAt). Klient podľa toho znova
+    // pošle tie, ktoré starší backend kedysi potichu zahodil (napr. skryté zoznamy).
+    if (req.prefKeys || full) {
+      delta.prefKeys = {};
+      db.Prefs.rows.forEach(p => { if (p.owner === email && p.key) delta.prefKeys[p.key] = Number(p.updatedAt) || 0; });
+    }
     // Mená pre iniciály „kto pridal“ (krstné meno z Google alebo prezývka z nastavení).
     delta.people = {};
     allowedEmails_(props).forEach(e => { delta.people[e] = profile_(db, props, e).name; });

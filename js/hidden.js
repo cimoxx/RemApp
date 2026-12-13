@@ -65,6 +65,19 @@ export async function setHidden(id, on) {
   emit();
 }
 
+/**
+ * Skryté zoznamy a PIN nastavené kedysi so starším backendom sú iba v tomto zariadení
+ * (localStorage). Ak server o nich nič nevie, doplní ich tam – aby platili aj na ďalších zariadeniach.
+ */
+export async function healFromLocal() {
+  const ids = lsGet(LS_IDS, null);
+  if (store.getPref('hiddenLists', null) == null && Array.isArray(ids) && ids.length) {
+    await store.setPref('hiddenLists', ids.filter(x => store.getList(x)));
+  }
+  const pin = lsGet(LS_PIN, null);
+  if (!store.getPref('hidePin', null) && pin && pin.hash) await store.setPref('hidePin', pin);
+}
+
 export function lock() {
   if (!unlocked) return;
   unlocked = false;
