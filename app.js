@@ -9,6 +9,7 @@ import * as auth from './js/auth.js';
 import * as push from './js/push.js';
 import * as uiPrefs from './js/ui-prefs.js';
 import { initTheme } from './js/theme.js';
+import { startListId } from './js/start-screen.js';
 import { closeAllSheets, icon, toast } from './js/ui.js';
 import { mountHome } from './js/views/home.js';
 import { mountList } from './js/views/list.js';
@@ -206,7 +207,17 @@ async function startApp(s) {
   store.state.me = s.email;
   await store.load();
   html.classList.remove('locked');
-  if (!navStack.length) navStack.push(location.hash || '#/');
+  if (!navStack.length) {
+    const h = location.hash || '#/';
+    // Úvodná obrazovka: iba pri obyčajnom otvorení appky (nie zo skratky, notifikácie či zdieľania).
+    const startId = h === '#/' && !sessionStorage.getItem('remapp_share') ? startListId() : '';
+    if (startId) {
+      // Pod zoznam vložíme prehľad, aby „Späť“ viedlo naň a nie von z appky.
+      history.replaceState(null, '', '#/');
+      history.pushState(null, '', `#/list/${startId}`);
+      navStack.push('#/', `#/list/${startId}`);
+    } else navStack.push(h);
+  }
   route();
   sync.start({ onAuthError: err => showAuth(err.message) });
   // Staré nastavenia uložené iba v zariadení presunúť k účtu – až keď už vieme, čo je na serveri.

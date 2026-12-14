@@ -12,6 +12,8 @@ import { call } from '../api.js';
 import { getToken } from '../auth.js';
 import { WAKE_MODES, wakeSupported, getWakeMode, setWakeMode, isWakeActive, onWakeChange } from '../wake.js';
 import { resetTip, setUi } from '../ui-prefs.js';
+import { START_OPTIONS, getStart, setStart } from '../start-screen.js';
+import { isArchived } from '../organize.js';
 import { SKINS, SWATCH, MODES as THEME_MODES, getSkin, getMode, setSkin, setMode, isDark, onThemeChange, logoSvg } from '../theme.js';
 import { MODES, PAUSES, getVoiceMode, setVoiceMode, getVoicePause, setVoicePause, voiceSupported } from '../voice.js';
 
@@ -36,6 +38,7 @@ const SECTIONS = {
   history: ['História položiek', 'clock'],
   stats: ['Prehľad nákupov', 'chart'],
   backup: ['Záloha', 'download'],
+  start: ['Úvodná obrazovka', 'home'],
   look: ['Vzhľad', 'palette'],
   about: ['O aplikácii', 'info']
 };
@@ -43,7 +46,7 @@ const GROUPS = [
   ['Nákup', ['help', 'voice', 'wake', 'categories']],
   ['Zdieľanie a súkromie', ['notify', 'hidden']],
   ['Dáta', ['sync', 'history', 'stats', 'backup']],
-  ['Aplikácia', ['look', 'about']]
+  ['Aplikácia', ['start', 'look', 'about']]
 ];
 
 export function mountSettings(root, ctx, sub = '') {
@@ -204,6 +207,12 @@ export function mountSettings(root, ctx, sub = '') {
         <button type="button" class="btn btn-ghost btn-block" data-act="backup-txt">${icon('download')}<span>Stiahnuť ako text</span></button>
       </section>
 
+      <section class="card" id="start-card" data-section="start">
+        <h2 class="card-title">Úvodná obrazovka</h2>
+        <div id="start-body"></div>
+        <p class="card-help">Čo sa ukáže po otvorení appky. Skratky na ikone, notifikácie a zdieľanie otvoria aj naďalej to, na čo ťukneš. Nastavenie sa ukladá k tvojmu účtu.</p>
+      </section>
+
       <section class="card" id="look-card" data-section="look">
         <h2 class="card-title">Vzhľad</h2>
         <h3 class="look-label">Farba</h3>
@@ -257,6 +266,12 @@ export function mountSettings(root, ctx, sub = '') {
       case 'history': return plural(store.mergedHistory().size, ['položka', 'položky', 'položiek']);
       case 'stats': return 'Čo kupujete najčastejšie';
       case 'backup': return 'Google Drive a stiahnutie do telefónu';
+      case 'start': {
+        const st = getStart();
+        if (st.mode !== 'list') return START_OPTIONS[st.mode][0];
+        const l = store.getList(st.listId);
+        return l ? l.name : 'Prehľad (zoznam už neexistuje)';
+      }
       case 'look': return `${SKINS[getSkin()]} · ${THEME_MODES[getMode()][0].toLowerCase()}`;
       case 'about': return `Verzia ${self.APP_VERSION} · novinky`;
       default: return '';
@@ -309,6 +324,40 @@ export function mountSettings(root, ctx, sub = '') {
   };
   const offWake = onWakeChange(renderWake);
   renderWake();
+  const renderStart = () => {
+    const st = getStart();
+    const lists = store.sortedLists().filter(l => !isArchived(l.id));
+    const listOk = st.mode === 'list' && store.getList(st.listId);
+    const mode = st.mode === 'list' && !listOk ? 'home' : st.mode;
+    const sel = listOk ? st.listId : (lists[0] && lists[0].id) || '';
+    $('#start-body').innerHTML = `
+      <div class="voice-mode" role="radiogroup" aria-label="Úvodná obrazovka">
+        ${Object.entries(START_OPTIONS).map(([k, [label, help]]) => `
+          <label class="cat-opt">
+            <input type="radio" name="start-mode" value="${k}" ${mode === k ? 'checked' : ''} ${k === 'list' && !lists.length ? 'disabled' : ''}>
+            <span><b>${escapeHtml(label)}</b><small>${escapeHtml(help)}</small></span>
+          </label>`).join('')}
+      </div>
+      <label class="field start-list ${mode === 'list' ? '' : 'is-off'}">
+        <span class="field-label">Zoznam</span>
+        <select name="start-list" class="input" ${mode === 'list' ? '' : 'disabled'}>
+          ${lists.map(l => `<option value="${escapeHtml(l.id)}" ${l.id === sel ? 'selected' : ''}>${escapeHtml(l.name)}${hidden.isHidden(l.id) ? ' (skrytý – otvorí sa po PIN-e)' : ''}</option>`).join('')}
+        </select>
+      </label>`;
+  };
+  renderStart();
+  $('#start-card').addEventListener('change', e => {
+    if (e.target.name === 'start-mode') {
+      const sel = $('#start-card [name=start-list]');
+      setStart(e.target.value, sel && sel.value);
+      renderStart();
+      toast(e.target.value === 'list' && sel ? `Po otvorení: ${store.getList(sel.value)?.name || 'zoznam'}` : `Po otvorení: ${START_OPTIONS[e.target.value][0].toLowerCase()}`, { type: 'success' });
+    } else if (e.target.name === 'start-list') {
+      setStart('list', e.target.value);
+      toast(`Po otvorení: ${store.getList(e.target.value)?.name || 'zoznam'}`, { type: 'success' });
+    }
+    renderMenu();
+  });
   const renderSkins = () => {
     const cur = getSkin();
     $('#skin-grid').innerHTML = Object.entries(SKINS).map(([k, label]) => `

@@ -786,6 +786,32 @@ try {
     step('Skryté zoznamy: PIN, zmiznutie z prehľadu, návrhy, priamy odkaz, podržanie loga');
   }
 
+  // ---------------------------------------------------------------- úvodná obrazovka
+  {
+    await openSettings(a.page, 'start');
+    await a.page.check('[name=start-mode][value=list]', { force: true });
+    const lidlId = await a.page.evaluate(async () => (await import('./js/store.js')).sortedLists().find(l => l.name === 'Lidl').id);
+    await a.page.selectOption('[name=start-list]', lidlId);
+    await synced(a.page);
+    await shot(a.page, '26-start-screen');
+    await a.page.goto(BASE + '#/');
+    await a.page.reload();
+    await a.page.waitForSelector('.list-top, .item-row');
+    assert.equal(await a.page.evaluate(() => location.hash), `#/list/${lidlId}`, 'po otvorení appky je zoznam Lidl');
+    await a.page.goBack();
+    await a.page.waitForSelector('.home-tabs');
+    assert.equal(await a.page.evaluate(() => location.hash), '#/', '„Späť“ vedie na prehľad');
+    // skratka/odkaz na iný cieľ má prednosť
+    await a.page.goto(BASE + '#/settings');
+    await a.page.reload();
+    await a.page.waitForSelector('.settings');
+    assert.equal(await a.page.evaluate(() => location.hash), '#/settings');
+    await openSettings(a.page, 'start');
+    await a.page.check('[name=start-mode][value=home]', { force: true });
+    await synced(a.page);
+    step('Úvodná obrazovka: vybraný zoznam sa otvorí po spustení, „Späť“ ide na prehľad, odkaz má prednosť');
+  }
+
   // ---------------------------------------------------------------- nastavenia k účtu
   {
     await openSettings(a.page, 'voice');

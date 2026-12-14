@@ -1,6 +1,15 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.18.0',
+    date: '2026-12-14',
+    changes: [
+      'Úvodná obrazovka (Nastavenia → Aplikácia → Úvodná obrazovka): po otvorení appky môže naskočiť prehľad, posledný otvorený zoznam alebo vybraný zoznam, napr. nákup.',
+      '„Späť“ z úvodného zoznamu vedie na prehľad, nie von z appky. Skratky na ikone, notifikácie a zdieľanie otvoria aj naďalej to, na čo ťukneš.',
+      'Nastavenie sa ukladá k účtu, posledný otvorený zoznam si pamätá každé zariadenie zvlášť.'
+    ]
+  },
+  {
     version: '1.17.1',
     date: '2026-12-13',
     changes: [
