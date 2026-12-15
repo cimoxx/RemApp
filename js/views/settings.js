@@ -696,9 +696,19 @@ export function mountSettings(root, ctx, sub = '') {
     try {
       bk = await api('backupList');
     } catch (err) {
-      bk = { error: err.code === 'unknown_action' ? 'Backend ešte nemá zálohy. Vlož nový Code.gs a nasaď novú verziu (README, krok 6d).' : err.message };
+      bk = { error: backupErrorText(err) };
     }
     renderBackups();
+  }
+
+  /** Technickú chybu servera prelož na to, čo treba urobiť. */
+  function backupErrorText(err) {
+    const msg = String((err && err.message) || '');
+    if (err && err.code === 'unknown_action') return 'Backend ešte nemá zálohy. Vlož nový Code.gs a nasaď novú verziu (README, krok 6d).';
+    if (/DriveApp|auth\/drive|povolenie|permission|authoriz/i.test(msg)) {
+      return 'Server ešte nemá povolený prístup ku Google Drive. Vlastník skriptu musí v Apps Scripte raz spustiť funkciu setup(), potvrdiť prístup ku Google Drive a potom nasadiť novú verziu (README, krok 6d).';
+    }
+    return msg || 'Zálohy sa nepodarilo načítať.';
   }
 
   function renderBackups() {
@@ -759,7 +769,7 @@ export function mountSettings(root, ctx, sub = '') {
         bk = { ...bk, ...r };
         return r;
       } catch (err) {
-        toast(err.message || 'Nepodarilo sa.', { type: 'error' });
+        toast(backupErrorText(err), { type: 'error' });
         return null;
       } finally {
         bkBusy = '';

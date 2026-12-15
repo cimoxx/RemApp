@@ -1,6 +1,14 @@
 // Zoznam zmien pre obrazovku Nastavenia. Najnovšia verzia hore, číslo musí sedieť s APP_VERSION.
 export const CHANGELOG = [
   {
+    version: '1.18.1',
+    date: '2026-12-15',
+    changes: [
+      'Záloha: dlhá chybová hláška servera už neroztiahne stránku za okraj obrazovky.',
+      'Keď server nemá povolený prístup ku Google Drive, appka namiesto technickej hlášky napíše, čo treba urobiť.'
+    ]
+  },
+  {
     version: '1.18.0',
     date: '2026-12-14',
     changes: [

@@ -941,7 +941,8 @@ html.locked .app { visibility: hidden; }
   line-height: 1.45;
 }
 .info-row .icon { color: var(--accent-strong); margin-top: 1px; }
-.info-row b { overflow-wrap: anywhere; }
+.info-row b, .info-row span { min-width: 0; overflow-wrap: anywhere; }
+.notify-block > * { min-width: 0; }
 
 /* ------------------------------------------------------------ SETTINGS */
 
